@@ -4,6 +4,7 @@ package pages
 import (
 	"dndwiz/character"
 	elven "dndwiz/character/species/elven_lineage"
+	"dndwiz/dndapi"
 	"dndwiz/tui/pager"
 	"dndwiz/tui/shell"
 	"dndwiz/tui/style"
@@ -139,14 +140,14 @@ var ElvenLineageConfig = shell.ShellConfig[elven.Lineage]{
 		lvl3 := style.Label.Render("Level 3: ") + el.Lvl3
 		lvl5 := style.Label.Render("Level 5: ") + el.Lvl5
 
-		return lipgloss.JoinVertical(
-			lipgloss.Left,
-			title,
-			desc,
-			style.TypesetDivider(contentWidth-2),
-			lvl1,
-			lvl3,
-			lvl5,
-		)
+		rows := []string{title, desc, style.TypesetDivider(contentWidth - 2), lvl1, lvl3, lvl5}
+		if API != nil {
+			if ts, err := API.SubspeciesTraits(dndapi.LineageIndex(e)); err == nil {
+				rows = append(rows, "", rulesText("Full Rules", traitEntries(ts), contentWidth))
+			} else if note := loadingNote(err); note != "" {
+				rows = append(rows, "", note)
+			}
+		}
+		return lipgloss.JoinVertical(lipgloss.Left, rows...)
 	},
 }

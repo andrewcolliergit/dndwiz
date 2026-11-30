@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -8,6 +9,7 @@ import (
 
 	"dndwiz/character"
 	"dndwiz/character/class"
+	"dndwiz/dndapi"
 	"dndwiz/pdfexport"
 	"dndwiz/tui/pager"
 
@@ -93,5 +95,62 @@ func TestExportPDFServiceDown(t *testing.T) {
 	_, view := exportFlow(t, ex)
 	if !strings.Contains(view, "PDF service not running") || !strings.Contains(view, "5556") {
 		t.Fatalf("notice = %s", view)
+	}
+}
+
+type slowGetter struct{ data map[string]string }
+
+func (g slowGetter) Get(q dndapi.Query) (json.RawMessage, error) {
+	if d, ok := g.data[q.String()]; ok {
+		return json.RawMessage(d), nil
+	}
+	return nil, fmt.Errorf("%w: %s", dndapi.ErrNotFound, q)
+}
+
+type downGetter struct{}
+
+func (downGetter) Get(q dndapi.Query) (json.RawMessage, error) {
+	return nil, fmt.Errorf("%w: refused", dndapi.ErrUnavailable)
+}
+
+func TestBackgroundFetchRunsToCompletion(t *testing.T) {
+	c := character.NewCharacter()
+	lib := dndapi.NewLibrary(slowGetter{map[string]string{}})
+	cfg := Config{Character: &c, Library: lib}
+	m := model{config: &cfg, fetching: true}
+	m.initView(pager.Title)
+	lib.QueueAll()
+
+	cmd := m.Init()
+	var next tea.Model = m
+	for steps := 0; cmd != nil; steps++ {
+		if steps > 500 {
+			t.Fatal("fetch loop never ended")
+		}
+		next, cmd = next.Update(cmd())
+	}
+	if next.(model).fetching || lib.Pending() {
+		t.Fatal("fetch did not finish")
+	}
+}
+
+func TestBackgroundFetchWaitsWhenServiceIsDown(t *testing.T) {
+	c := character.NewCharacter()
+	lib := dndapi.NewLibrary(downGetter{})
+	cfg := Config{Character: &c, Library: lib}
+	m := model{config: &cfg, fetching: true}
+	m.initView(pager.Title)
+	lib.QueueAll()
+
+	next, cmd := m.Update(m.Init()())
+	if !next.(model).fetching || cmd == nil {
+		t.Fatal("expected a retry to be scheduled")
+	}
+	// A key press while waiting must not start a second fetch loop.
+	_, cmd2 := next.Update(tea.KeyMsg{Type: tea.KeyDown})
+	if cmd2 != nil {
+		if _, isStep := cmd2().(apiStepMsg); isStep {
+			t.Fatal("started a second fetch during the cooldown")
+		}
 	}
 }

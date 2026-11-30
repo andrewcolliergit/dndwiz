@@ -148,7 +148,7 @@ func TestCooldownAfterUnavailable(t *testing.T) {
 	f.err = fmt.Errorf("%w: refused", ErrUnavailable)
 	now := time.Unix(0, 0)
 	l := NewLibrary(f)
-	l.now = func() time.Time { return now }
+	l.st.now = func() time.Time { return now }
 
 	if _, err := l.Species(species.Halfling); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("err = %v", err)

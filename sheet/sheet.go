@@ -15,11 +15,58 @@ import (
 	"dndwiz/character/species"
 	draconic "dndwiz/character/species/draconic_ancestry"
 	elven "dndwiz/character/species/elven_lineage"
+	"dndwiz/dndapi"
 )
 
-// Markdown returns the character sheet as Markdown. Sections the player hasn't
-// filled in yet are left out.
-func Markdown(c *character.Character) string {
+// Details is optional rules text from the D&D API. Empty fields are skipped,
+// so a sheet without them still has everything from the local model.
+type Details struct {
+	SpeciesTraits    []dndapi.Trait
+	SubspeciesTraits []dndapi.Trait
+	ClassFeatures    []dndapi.Feature // level 1
+	Feat             *dndapi.Feat     // the background's feat
+}
+
+// Gather looks up the Details for c. Lookups that fail are left empty; lib
+// may be nil.
+func Gather(lib *dndapi.Library, c *character.Character) Details {
+	var d Details
+	if lib == nil {
+		return d
+	}
+	if c.Species != species.None {
+		d.SpeciesTraits, _ = lib.SpeciesTraits(c.Species)
+	}
+	if idx := subspeciesIndex(c); idx != "" {
+		d.SubspeciesTraits, _ = lib.SubspeciesTraits(idx)
+	}
+	if c.Class != class.None {
+		d.ClassFeatures, _ = lib.ClassFeatures(c.Class, 1)
+	}
+	if c.Background != background.None {
+		if f, err := lib.Feat(background.Get(c.Background).Feat); err == nil {
+			d.Feat = &f
+		}
+	}
+	return d
+}
+
+func subspeciesIndex(c *character.Character) string {
+	switch c.Species {
+	case species.Dragonborn:
+		return dndapi.AncestryIndex(c.DraconicAncestry)
+	case species.Elf:
+		return dndapi.LineageIndex(c.ElvenLineage)
+	}
+	return ""
+}
+
+// Markdown returns the character sheet as Markdown from the local model only.
+func Markdown(c *character.Character) string { return MarkdownWith(c, Details{}) }
+
+// MarkdownWith returns the character sheet as Markdown, adding the rules text
+// in d. Sections the player hasn't filled in yet are left out.
+func MarkdownWith(c *character.Character, d Details) string {
 	var b strings.Builder
 	w := func(format string, args ...any) { fmt.Fprintf(&b, format, args...) }
 
@@ -30,8 +77,14 @@ func Markdown(c *character.Character) string {
 
 	writeAbilityScores(w, c)
 	writeClass(w, c)
+	writeRules(w, "Level 1 Features", featureRules(d.ClassFeatures))
 	writeSpecies(w, c)
+	writeRules(w, "Species Traits", traitRules(d.SpeciesTraits))
+	writeRules(w, subspeciesHeading(c), traitRules(d.SubspeciesTraits))
 	writeBackground(w, c)
+	if d.Feat != nil {
+		writeRules(w, "Feat: "+d.Feat.Name, []rule{{"", d.Feat.Description}})
+	}
 
 	if c.Alignment != alignment.None {
 		a := alignment.Get(c.Alignment)
@@ -193,4 +246,97 @@ var mdEscaper = strings.NewReplacer(
 func Escape(s string) string {
 	s = strings.Join(strings.Fields(s), " ") // no newlines or runs of spaces
 	return mdEscaper.Replace(s)
+}
+
+type rule struct{ name, desc string }
+
+func traitRules(ts []dndapi.Trait) []rule {
+	out := make([]rule, len(ts))
+	for i, t := range ts {
+		out[i] = rule{t.Name, t.Description}
+	}
+	return out
+}
+
+func featureRules(fs []dndapi.Feature) []rule {
+	out := make([]rule, len(fs))
+	for i, f := range fs {
+		out[i] = rule{f.Name, f.Description}
+	}
+	return out
+}
+
+func subspeciesHeading(c *character.Character) string {
+	if c.Species == species.Elf {
+		return "Lineage Traits"
+	}
+	return "Ancestry Traits"
+}
+
+// writeRules adds API rules text as a subsection. The API's text is already
+// Markdown; its single newlines separate paragraphs, so they become blank
+// lines.
+func writeRules(w writer, heading string, rules []rule) {
+	if len(rules) == 0 {
+		return
+	}
+	w("### %s\n\n", heading)
+	for _, r := range rules {
+		body := paragraphs(r.desc)
+		if r.name != "" {
+			body = "**" + r.name + ".** " + body
+		}
+		w("%s\n\n", body)
+	}
+}
+
+func paragraphs(s string) string {
+	var lines []string
+	for _, line := range strings.Split(strings.TrimSpace(s), "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			lines = append(lines, line)
+		}
+	}
+
+	// The API writes small tables as "A / B" lines, e.g. the Draconic
+	// Ancestors table. Turn a run of two or more into a Markdown table.
+	var out []string
+	for i := 0; i < len(lines); {
+		j := i
+		for j < len(lines) && strings.Contains(lines[j], " / ") {
+			j++
+		}
+		if j-i < 2 {
+			out = append(out, lines[i])
+			i++
+			continue
+		}
+		out = append(out, slashTable(lines[i:j]))
+		i = j
+	}
+	return strings.Join(out, "\n\n")
+}
+
+// slashTable renders "Dragon / Damage Type", "Black / Acid", ... as a table
+// whose first line is the header.
+func slashTable(rows []string) string {
+	cells := func(row string) []string {
+		parts := strings.Split(row, " / ")
+		for i := range parts {
+			parts[i] = strings.TrimSpace(parts[i])
+		}
+		return parts
+	}
+	header := cells(rows[0])
+	var b strings.Builder
+	b.WriteString("| " + strings.Join(header, " | ") + " |\n")
+	b.WriteString("|" + strings.Repeat("---|", len(header)) + "\n")
+	for _, row := range rows[1:] {
+		c := cells(row)
+		for len(c) < len(header) {
+			c = append(c, "")
+		}
+		b.WriteString("| " + strings.Join(c[:len(header)], " | ") + " |\n")
+	}
+	return strings.TrimRight(b.String(), "\n")
 }

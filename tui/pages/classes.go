@@ -200,6 +200,15 @@ var ClassSelectionConfig = shell.ShellConfig[class.Class]{
 		armorTraining := style.Label.Render("Armor Training: ") + info.ArmorTraining
 		startingEquipment := style.Label.Render("Starting Equipment: ") + info.StartingEquipment.String()
 
+		var features string
+		if API != nil {
+			if fs, err := API.ClassFeatures(selected, 1); err == nil {
+				features = rulesText("Level 1 Features", featureEntries(fs), contentWidth)
+			} else {
+				features = loadingNote(err)
+			}
+		}
+
 		return lipgloss.JoinVertical(
 			lipgloss.Left,
 
@@ -212,6 +221,8 @@ var ClassSelectionConfig = shell.ShellConfig[class.Class]{
 			weaponProficiencies,
 			armorTraining,
 			startingEquipment,
+			"",
+			features,
 		)
 	},
 }

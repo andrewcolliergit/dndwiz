@@ -152,17 +152,18 @@ var BackgroundSelectionConfig = shell.ShellConfig[background.Background]{
 
 		divWidth := contentWidth - 2
 
-		return lipgloss.JoinVertical(
-			lipgloss.Left,
-			title,
-			desc,
-			style.TypesetDivider(divWidth),
-			abilities,
-			feat,
-			skills,
-			tools,
-			style.Header.Render("Equipment Options"),
-			equip,
-		)
+		rows := []string{
+			title, desc, style.TypesetDivider(divWidth),
+			abilities, feat, skills, tools,
+			style.Header.Render("Equipment Options"), equip,
+		}
+		if API != nil {
+			if f, err := API.Feat(bgi.Feat); err == nil {
+				rows = append(rows, "", rulesText("Feat: "+f.Name, []rulesEntry{{"", f.Description}}, contentWidth))
+			} else if note := loadingNote(err); note != "" {
+				rows = append(rows, "", note)
+			}
+		}
+		return lipgloss.JoinVertical(lipgloss.Left, rows...)
 	},
 }

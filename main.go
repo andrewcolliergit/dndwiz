@@ -6,6 +6,7 @@ import (
 
 	"dndwiz/character"
 	"dndwiz/dice"
+	"dndwiz/dndapi"
 	"dndwiz/pdfexport"
 	root "dndwiz/tui"
 )
@@ -19,6 +20,9 @@ func main() {
 		// Export PDF goes through pdf-out; there's no local backup.
 		Exporter:  pdfexport.New(os.Getenv("DNDWIZ_PDF_ADDR")),
 		ExportDir: os.Getenv("DNDWIZ_EXPORT_DIR"),
+		// Rules text from dnd-api, fetched in the background; screens fall
+		// back to the local model until it arrives.
+		Library: dndapi.New(os.Getenv("DNDWIZ_API_ADDR")),
 	}
 
 	p := root.NewProgram(&cfg)

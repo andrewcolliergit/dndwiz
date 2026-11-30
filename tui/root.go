@@ -4,9 +4,11 @@ package tui
 import (
 	"errors"
 	"path/filepath"
+	"time"
 
 	"dndwiz/character"
 	"dndwiz/dice"
+	"dndwiz/dndapi"
 	"dndwiz/pdfexport"
 	"dndwiz/sheet"
 	dialog "dndwiz/tui/modal"
@@ -25,12 +27,21 @@ type (
 		Roller    dice.Roller // nil means local dice only
 		Exporter  Exporter    // nil disables Export PDF
 		ExportDir string      // where PDFs go; empty means the current folder
+		// Library adds rules text from dnd-api. nil means local data only.
+		Library *dndapi.Library
 	}
 
 	// Exporter writes Markdown as a PDF at path and returns the path written.
 	Exporter interface {
 		Export(markdown, path, title string) (string, error)
 	}
+
+	// apiStepMsg reports one background fetch from dnd-api.
+	apiStepMsg struct {
+		more bool
+		err  error
+	}
+	apiRetryMsg struct{}
 
 	exportStartMsg struct{}
 	exportDoneMsg  struct {
@@ -45,10 +56,16 @@ type (
 		modal                 tea.Model
 		viewCache             map[pager.CurrentView]tea.Model
 		termWidth, termHeight int
+		fetching              bool // a background dnd-api fetch is running
 	}
 )
 
-func (m model) Init() tea.Cmd { return nil }
+func (m model) Init() tea.Cmd {
+	if m.fetching {
+		return m.fetchStep()
+	}
+	return nil
+}
 
 // Helper to initialize/refresh views based on state
 func (m *model) initView(v pager.CurrentView) {
@@ -99,6 +116,18 @@ func (m *model) initView(v pager.CurrentView) {
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	next, cmd := m.update(msg)
+	nm, ok := next.(model)
+	if !ok || nm.config.Library == nil || nm.fetching || !nm.config.Library.Pending() {
+		return next, cmd
+	}
+	// A screen asked for rules text that isn't loaded and no fetch is
+	// running, so start one.
+	nm.fetching = true
+	return nm, tea.Batch(cmd, nm.fetchStep())
+}
+
+func (m model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 
 	switch msg := msg.(type) {
@@ -158,6 +187,26 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case pager.SwitchViewMsg:
 		return m.switchView(pager.CurrentView(msg))
 
+	case apiStepMsg:
+		// New rules text may be cached: redraw the current screen.
+		if m.currentModel != nil {
+			m.currentModel, _ = m.currentModel.Update(pager.RefreshMsg{})
+			m.viewCache[m.state] = m.currentModel
+		}
+		switch {
+		case errors.Is(msg.err, dndapi.ErrUnavailable):
+			// Service is down: stay on local data and try again later.
+			m.fetching = true // the retry tick owns the loop now
+			return m, tea.Tick(m.config.Library.Cooldown(), func(time.Time) tea.Msg { return apiRetryMsg{} })
+		case msg.more:
+			return m, m.fetchStep()
+		}
+		m.fetching = false
+		return m, nil
+
+	case apiRetryMsg:
+		return m, m.fetchStep()
+
 	case exportStartMsg:
 		return m.startExport()
 
@@ -211,8 +260,22 @@ func NewProgram(cfg *Config) *tea.Program {
 		config: cfg,
 		state:  pager.Title,
 	}
+	if lib := cfg.Library; lib != nil {
+		content.API = lib.Cached()
+		lib.QueueAll()
+		m.fetching = true // Init starts the background fetch
+	}
 	m.initView(pager.Title)
 	return tea.NewProgram(m, tea.WithAltScreen())
+}
+
+// fetchStep fetches one record from dnd-api in the background.
+func (m model) fetchStep() tea.Cmd {
+	lib := m.config.Library
+	return func() tea.Msg {
+		more, err := lib.FetchNext()
+		return apiStepMsg{more: more, err: err}
+	}
 }
 
 // -- Helper Methods --
@@ -258,12 +321,13 @@ func (m *model) switchView(page pager.CurrentView) (tea.Model, tea.Cmd) {
 	return *m, cmd
 }
 
-// startExport swaps the pause menu for a "Exporting…" notice and renders the
-// sheet in the background. The Markdown is built now, so later edits to the
-// character can't race with the export.
+// startExport swaps the pause menu for an "Exporting…" notice and renders the
+// sheet in the background from a copy of the character, so later edits can't
+// race with the export.
 func (m model) startExport() (tea.Model, tea.Cmd) {
-	c := m.config.Character
-	md, title := sheet.Markdown(c), sheet.Title(c)
+	snapshot := *m.config.Character
+	c := &snapshot
+	title := sheet.Title(c)
 	path, err := pdfexport.OutputPath(m.config.ExportDir, c.Name)
 	if err != nil {
 		return m, func() tea.Msg { return exportDoneMsg{err: err} }
@@ -274,8 +338,10 @@ func (m model) startExport() (tea.Model, tea.Cmd) {
 		m.modal, _ = m.modal.Update(m.bodySize())
 	}
 
-	exporter := m.config.Exporter
+	exporter, lib := m.config.Exporter, m.config.Library
 	return m, func() tea.Msg {
+		// Rules text may need fetching, so gather it here, off the UI.
+		md := sheet.MarkdownWith(c, sheet.Gather(lib, c))
 		written, err := exporter.Export(md, path, title)
 		return exportDoneMsg{path: written, err: err}
 	}

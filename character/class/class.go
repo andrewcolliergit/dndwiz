@@ -101,7 +101,7 @@ var classInfo = [...]Info{
 		SkillProficiency:    SkillProficiency{2, Skills{skill.Acrobatics, skill.AnimalHandling, skill.Athletics, skill.History, skill.Insight, skill.Intimidation, skill.Persuasion, skill.Perception, skill.Survival}},
 		WeaponProficiencies: "Simple and Martial weapons",
 		ArmorTraining:       "Light, Medium and Heavy armor and Shields",
-		StartingEquipment:   Equipment{"Chain Mail, Greatsword, Flail, 8 Javelins, Dungeoneer's Pack, 4 GP", "Studded Leather Armor, Scimitar, Shortsword, Longbow, 20 Arrows, Quiver, Duneoneer's Pack, and 11 GP", "155 GP"},
+		StartingEquipment:   Equipment{"Chain Mail, Greatsword, Flail, 8 Javelins, Dungeoneer's Pack, 4 GP", "Studded Leather Armor, Scimitar, Shortsword, Longbow, 20 Arrows, Quiver, Dungeoneer's Pack, and 11 GP", "155 GP"},
 		Desc:                "Unmatched masters of martial combat who turn weapon proficiency and tactical discipline into a lethal art form.",
 		StdArray:            score.Ability{15, 14, 13, 8, 10, 12},
 	},

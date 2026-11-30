@@ -4,6 +4,7 @@ package pages
 import (
 	"dndwiz/character"
 	draconic "dndwiz/character/species/draconic_ancestry"
+	"dndwiz/dndapi"
 	"dndwiz/tui/pager"
 	"dndwiz/tui/shell"
 	"dndwiz/tui/style"
@@ -118,12 +119,14 @@ var DraconicAncestryConfig = shell.ShellConfig[draconic.Ancestry]{
 		dmgType := style.Label.Render("Damage Type: ") + style.Badge.Render(dai.DamageType)
 		desc := style.Desc.Width(contentWidth).Render(dai.Desc)
 
-		return lipgloss.JoinVertical(
-			lipgloss.Left,
-			title,
-			desc,
-			style.TypesetDivider(contentWidth-2),
-			dmgType,
-		)
+		rows := []string{title, desc, style.TypesetDivider(contentWidth - 2), dmgType}
+		if API != nil {
+			if ts, err := API.SubspeciesTraits(dndapi.AncestryIndex(d)); err == nil {
+				rows = append(rows, "", rulesText("What It Gives You", traitEntries(ts), contentWidth))
+			} else if note := loadingNote(err); note != "" {
+				rows = append(rows, "", note)
+			}
+		}
+		return lipgloss.JoinVertical(lipgloss.Left, rows...)
 	},
 }

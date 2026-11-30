@@ -192,11 +192,20 @@ var SpeciesSelectionConfig = shell.ShellConfig[species.Species]{
 			speed,
 		)
 
-		// Special traits section
+		// Special traits section: full rules text from the D&D API when it's
+		// loaded, otherwise the local list of trait names.
 		traits := lipgloss.NewStyle().
 			Italic(true).
 			Foreground(lipgloss.Color("248")).
 			Render(info.Traits)
+		traitsHeader := style.Header.Render("Traits")
+		if API != nil {
+			if ts, err := API.SpeciesTraits(selected); err == nil {
+				traitsHeader, traits = "", rulesText("Traits", traitEntries(ts), contentWidth)
+			} else if note := loadingNote(err); note != "" {
+				traits = lipgloss.JoinVertical(lipgloss.Left, traits, "", note)
+			}
+		}
 
 		// Main flavor description
 		desc := style.Desc.Render(info.Desc)
@@ -207,7 +216,7 @@ var SpeciesSelectionConfig = shell.ShellConfig[species.Species]{
 			desc,
 			style.TypesetDivider(contentWidth-2),
 			statsGroup,
-			style.Header.Render("Traits"),
+			traitsHeader,
 			traits,
 		)
 	},
