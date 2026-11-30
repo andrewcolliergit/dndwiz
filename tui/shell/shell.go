@@ -33,8 +33,9 @@ type (
 		ContentTitle    string
 		ContentSubtitle string
 		MenuTitle       string
-		MenuWidth       int // menu width (defaults to 32 if 0)
-		MenuHeight      int // menu height
+		MenuTitleFunc   func(*character.Character) string // optional; overrides MenuTitle
+		MenuWidth       int                               // menu width (defaults to 32 if 0)
+		MenuHeight      int                               // menu height
 		ShowDesc        bool
 		HelpContent     func(width int) string // body of the "?" help page; empty means no help page
 		Placeholder     string
@@ -161,6 +162,9 @@ func (m Shell[T]) View() string {
 func (m *Shell[T]) refresh() {
 	if m.cfg.Layout != LayoutSidebar && m.cfg.Layout != LayoutCentered {
 		return
+	}
+	if m.cfg.MenuTitleFunc != nil {
+		m.menu.Title = m.cfg.MenuTitleFunc(m.c)
 	}
 	m.menu.SetItems(toListItems(m.cfg.GetItems(m.c)))
 	m.syncContent()

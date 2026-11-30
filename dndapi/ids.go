@@ -11,6 +11,7 @@ import (
 	"dndwiz/character/species"
 	draconic "dndwiz/character/species/draconic_ancestry"
 	elven "dndwiz/character/species/elven_lineage"
+	"dndwiz/character/species/subspecies"
 )
 
 // These map dndwiz's own IDs to the API's indexes. An empty string means the
@@ -73,6 +74,9 @@ var lineageIndex = map[elven.Lineage]string{
 }
 
 func LineageIndex(l elven.Lineage) string { return lineageIndex[l] }
+
+// SubspeciesIndex covers Gnomish Lineage, Giant Ancestry, and Fiendish Legacy.
+func SubspeciesIndex(s subspecies.Subspecies) string { return subspecies.Get(s).APIIndex }
 
 // slug turns "Sleight of Hand" into "sleight-of-hand".
 func slug(name string) string {

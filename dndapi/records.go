@@ -100,11 +100,17 @@ func (s Species) Sizes() []string {
 
 // Subspecies is a species option such as a Draconic Ancestor or Elven Lineage.
 type Subspecies struct {
-	Index      string `json:"index"`
-	Name       string `json:"name"`
-	Species    Ref    `json:"species"`
-	DamageType *Ref   `json:"damage_type"`
-	Traits     []Ref  `json:"traits"`
+	Index      string     `json:"index"`
+	Name       string     `json:"name"`
+	Species    Ref        `json:"species"`
+	DamageType *Ref       `json:"damage_type"`
+	Traits     []SubTrait `json:"traits"`
+}
+
+// SubTrait is a subspecies trait and the character level it's gained at.
+type SubTrait struct {
+	Ref
+	Level int `json:"level"`
 }
 
 // Trait is a species or subspecies trait with its rules text.

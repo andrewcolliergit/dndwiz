@@ -11,6 +11,7 @@ import (
 	"dndwiz/character/species"
 	draconic "dndwiz/character/species/draconic_ancestry"
 	elven "dndwiz/character/species/elven_lineage"
+	"dndwiz/character/species/subspecies"
 )
 
 func TestIndexes(t *testing.T) {
@@ -26,6 +27,8 @@ func TestIndexes(t *testing.T) {
 		{SkillIndex(skill.AnimalHandling), "animal-handling"},
 		{AncestryIndex(draconic.Gold), "draconic-ancestor-gold"},
 		{LineageIndex(elven.HighElf), "elven-lineage-high-elf"},
+		{SubspeciesIndex(subspecies.StonesEndurance), "giant-ancestry-stones-endurance"},
+		{SubspeciesIndex(subspecies.None), ""},
 		{ClassIndex(class.None), ""},
 		{LineageIndex(elven.Lineage(elven.None)), ""},
 	}

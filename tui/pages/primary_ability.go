@@ -36,9 +36,7 @@ var PrimaryAbilityConfig = shell.ShellConfig[ability.Ability]{
 
 	OnSelect: func(c *character.Character, selectedAbility ability.Ability) tea.Cmd {
 		c.PrimaryAbilities = ability.Abilities{selectedAbility}
-		return func() tea.Msg {
-			return pager.SwitchViewMsg(pager.Charsheet)
-		}
+		return pager.SwitchTo(pager.SkillSelection)
 	},
 
 	Content: func(c *character.Character, a ability.Ability, contentWidth int) string {

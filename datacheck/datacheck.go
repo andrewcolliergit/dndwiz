@@ -16,6 +16,7 @@ import (
 	"dndwiz/character/skill"
 	"dndwiz/character/species"
 	draconic "dndwiz/character/species/draconic_ancestry"
+	"dndwiz/character/species/subspecies"
 	"dndwiz/dndapi"
 )
 
@@ -62,7 +63,7 @@ func Unexpected(ms []Mismatch) []Mismatch {
 func Check(lib *dndapi.Library) ([]Mismatch, error) {
 	c := &checker{lib: lib}
 	for _, step := range []func() error{
-		c.classes, c.species, c.ancestries, c.backgrounds, c.skills, c.alignments,
+		c.classes, c.species, c.ancestries, c.subspecies, c.backgrounds, c.skills, c.alignments,
 	} {
 		if err := step(); err != nil {
 			return c.out, err
@@ -183,6 +184,36 @@ func (c *checker) ancestries() error {
 			api = r.DamageType.Name
 		}
 		c.diff("draconic ancestry "+info.Name, "damage type", info.DamageType, api)
+	}
+	return nil
+}
+
+// subspecies checks the Gnome, Goliath, and Tiefling options: each exists in
+// the API, belongs to the right species, and has the same name and spells.
+func (c *checker) subspecies() error {
+	for _, s := range subspecies.All() {
+		info := subspecies.Get(s)
+		g, _ := subspecies.GroupOf(s)
+		r, err := c.lib.Subspecies(dndapi.SubspeciesIndex(s))
+		if err != nil {
+			return fmt.Errorf("%s: %w", info.Name, err)
+		}
+		item := "subspecies " + r.Index
+
+		c.diff(item, "species", dndapi.SpeciesIndex(g.Species), r.Species.Index)
+		c.diff(item, "name", g.Name+": "+info.Name, r.Name) // "Giant Ancestry: Cloud's Jaunt"
+
+		var lvl3, lvl5 string
+		for _, t := range r.Traits {
+			switch t.Level {
+			case 3:
+				lvl3 = t.Name
+			case 5:
+				lvl5 = t.Name
+			}
+		}
+		c.diff(item, "level 3 spell", info.Lvl3, lvl3)
+		c.diff(item, "level 5 spell", info.Lvl5, lvl5)
 	}
 	return nil
 }

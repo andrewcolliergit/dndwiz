@@ -22,6 +22,8 @@ const (
 	AlignmentSelection
 	SpeciesAncestrySelection
 	SpeciesLineageSelection
+	SpeciesSubspeciesSelection
+	SkillSelection
 	AbilityScoresMethodSelection
 	AbilityScoresRoll
 	AbilityScoresBuy
@@ -33,15 +35,17 @@ var parent = map[CurrentView]CurrentView{
 	SpeciesSelection:             Charsheet,
 	BackgroundSelection:          Charsheet,
 	AlignmentSelection:           Charsheet,
+	SkillSelection:               Charsheet,
 	AbilityScoresMethodSelection: Charsheet,
 
 	// Sub-pages
-	ClassAbilitiesSelection:  ClassSelection,
-	SpeciesSizeSelection:     SpeciesSelection,
-	SpeciesAncestrySelection: SpeciesSelection,
-	SpeciesLineageSelection:  SpeciesSelection,
-	AbilityScoresRoll:        AbilityScoresMethodSelection,
-	AbilityScoresBuy:         AbilityScoresMethodSelection,
+	ClassAbilitiesSelection:    ClassSelection,
+	SpeciesSizeSelection:       SpeciesSelection,
+	SpeciesAncestrySelection:   SpeciesSelection,
+	SpeciesLineageSelection:    SpeciesSelection,
+	SpeciesSubspeciesSelection: SpeciesSelection,
+	AbilityScoresRoll:          AbilityScoresMethodSelection,
+	AbilityScoresBuy:           AbilityScoresMethodSelection,
 }
 
 func SwitchTo(v CurrentView) tea.Cmd {

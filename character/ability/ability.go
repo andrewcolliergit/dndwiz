@@ -86,3 +86,15 @@ func (p Abilities) String() string {
 	}
 	return strings.Join(str, ", ")
 }
+
+// ForSkill returns the ability a skill uses, e.g. Stealth -> Dexterity.
+func ForSkill(s skill.Skill) Ability {
+	for i, a := range abilityInfo {
+		for _, sk := range a.Skill {
+			if sk == s {
+				return Ability(i)
+			}
+		}
+	}
+	return None
+}

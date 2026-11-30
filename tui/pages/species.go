@@ -4,6 +4,7 @@ package pages
 import (
 	"dndwiz/character"
 	"dndwiz/character/species"
+	"dndwiz/character/species/subspecies"
 	"dndwiz/tui/pager"
 	"dndwiz/tui/shell"
 	"dndwiz/tui/style"
@@ -155,22 +156,9 @@ var SpeciesSelectionConfig = shell.ShellConfig[species.Species]{
 		c.Size = spec.Size[0]
 
 		if spec.Size.RequiresChoice() {
-			return func() tea.Msg {
-				return pager.SwitchViewMsg(pager.SpeciesSizeSelection)
-			}
-		} else if c.Species == species.Dragonborn {
-			return func() tea.Msg {
-				return pager.SwitchViewMsg(pager.SpeciesAncestrySelection)
-			}
-		} else if c.Species == species.Elf {
-			return func() tea.Msg {
-				return pager.SwitchViewMsg(pager.SpeciesLineageSelection)
-			}
+			return pager.SwitchTo(pager.SpeciesSizeSelection) // then afterSize
 		}
-
-		return func() tea.Msg {
-			return pager.SwitchViewMsg(pager.Charsheet)
-		}
+		return afterSize(c)
 	},
 
 	Content: func(c *character.Character, selected species.Species, contentWidth int) string {
@@ -220,4 +208,19 @@ var SpeciesSelectionConfig = shell.ShellConfig[species.Species]{
 			traits,
 		)
 	},
+}
+
+// afterSize opens the species' follow-up choice (ancestry, lineage, or other
+// option), or returns to the sheet when there is none.
+func afterSize(c *character.Character) tea.Cmd {
+	switch {
+	case c.Species == species.Dragonborn:
+		return pager.SwitchTo(pager.SpeciesAncestrySelection)
+	case c.Species == species.Elf:
+		return pager.SwitchTo(pager.SpeciesLineageSelection)
+	}
+	if _, ok := subspecies.For(c.Species); ok {
+		return pager.SwitchTo(pager.SpeciesSubspeciesSelection)
+	}
+	return pager.SwitchTo(pager.Charsheet)
 }

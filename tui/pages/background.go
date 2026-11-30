@@ -126,7 +126,7 @@ var BackgroundSelectionConfig = shell.ShellConfig[background.Background]{
 	},
 
 	OnSelect: func(c *character.Character, val background.Background) tea.Cmd {
-		c.Background = val
+		c.SetBackground(val)
 		return func() tea.Msg {
 			return pager.SwitchViewMsg(pager.Charsheet)
 		}

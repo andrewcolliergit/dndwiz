@@ -15,6 +15,7 @@ import (
 	"dndwiz/character/species"
 	draconic "dndwiz/character/species/draconic_ancestry"
 	elven "dndwiz/character/species/elven_lineage"
+	"dndwiz/character/species/subspecies"
 )
 
 // ErrNotLoaded comes from a cache-only Library (see Cached) when a record
@@ -175,6 +176,10 @@ func (l *Library) QueueAll() {
 		idx := LineageIndex(elven.Lineage(i + 1))
 		add(func() error { _, err := full.SubspeciesTraits(idx); return err })
 	}
+	for _, sub := range subspecies.All() {
+		idx := SubspeciesIndex(sub)
+		add(func() error { _, err := full.SubspeciesTraits(idx); return err })
+	}
 	for i := range background.GetAll() {
 		b := background.Background(i + 1)
 		add(func() error {
@@ -322,7 +327,11 @@ func (l *Library) SubspeciesTraits(index string) ([]Trait, error) {
 	if err != nil {
 		return nil, err
 	}
-	return l.traits(sub.Traits)
+	refs := make([]Ref, len(sub.Traits))
+	for i, t := range sub.Traits {
+		refs[i] = t.Ref
+	}
+	return l.traits(refs)
 }
 
 func (l *Library) traits(refs []Ref) ([]Trait, error) {

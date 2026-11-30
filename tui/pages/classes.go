@@ -170,7 +170,7 @@ var ClassSelectionConfig = shell.ShellConfig[class.Class]{
 	},
 
 	OnSelect: func(c *character.Character, selected class.Class) tea.Cmd {
-		c.Class = selected
+		c.SetClass(selected)
 		cls := class.Get(selected)
 
 		if c.AbilityScoreMethod == score.StdArray {
@@ -185,9 +185,7 @@ var ClassSelectionConfig = shell.ShellConfig[class.Class]{
 		}
 
 		c.PrimaryAbilities = cls.PrimaryAbility.From
-		return func() tea.Msg {
-			return pager.SwitchViewMsg(pager.Charsheet)
-		}
+		return pager.SwitchTo(pager.SkillSelection)
 	},
 
 	Content: func(c *character.Character, selected class.Class, contentWidth int) string {

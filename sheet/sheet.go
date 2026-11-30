@@ -15,6 +15,7 @@ import (
 	"dndwiz/character/species"
 	draconic "dndwiz/character/species/draconic_ancestry"
 	elven "dndwiz/character/species/elven_lineage"
+	"dndwiz/character/species/subspecies"
 	"dndwiz/dndapi"
 )
 
@@ -58,7 +59,7 @@ func subspeciesIndex(c *character.Character) string {
 	case species.Elf:
 		return dndapi.LineageIndex(c.ElvenLineage)
 	}
-	return ""
+	return dndapi.SubspeciesIndex(c.Subspecies)
 }
 
 // Markdown returns the character sheet as Markdown from the local model only.
@@ -85,6 +86,7 @@ func MarkdownWith(c *character.Character, d Details) string {
 	if d.Feat != nil {
 		writeRules(w, "Feat: "+d.Feat.Name, []rule{{"", d.Feat.Description}})
 	}
+	writeSkills(w, c)
 
 	if c.Alignment != alignment.None {
 		a := alignment.Get(c.Alignment)
@@ -133,6 +135,8 @@ func speciesName(c *character.Character) string {
 		return draconic.Get(c.DraconicAncestry).Name + " " + species.Get(c.Species).Name
 	case c.Species == species.Elf && c.ElvenLineage != elven.None:
 		return elven.Get(c.ElvenLineage).Name
+	case c.Subspecies != subspecies.None:
+		return subspecies.Get(c.Subspecies).Tagline // e.g. "Rock Gnome"
 	}
 	return species.Get(c.Species).Name
 }
@@ -212,6 +216,14 @@ func writeSpecies(w writer, c *character.Character) {
 		l := elven.Get(c.ElvenLineage)
 		w("- **Elven Lineage:** %s. %s\n", l.Name, l.Lvl1)
 	}
+	if g, ok := subspecies.For(c.Species); ok && c.Subspecies != subspecies.None {
+		o := subspecies.Get(c.Subspecies)
+		w("- **%s:** %s. %s", g.Name, o.Name, o.Benefit)
+		if o.Lvl3 != "" {
+			w(" Level 3: %s. Level 5: %s.", o.Lvl3, o.Lvl5)
+		}
+		w("\n")
+	}
 	w("\n")
 }
 
@@ -267,10 +279,16 @@ func featureRules(fs []dndapi.Feature) []rule {
 }
 
 func subspeciesHeading(c *character.Character) string {
-	if c.Species == species.Elf {
+	switch {
+	case c.Species == species.Elf:
 		return "Lineage Traits"
+	case c.Species == species.Dragonborn:
+		return "Ancestry Traits"
 	}
-	return "Ancestry Traits"
+	if g, ok := subspecies.For(c.Species); ok {
+		return g.Name + " Traits" // e.g. "Giant Ancestry Traits"
+	}
+	return "Traits"
 }
 
 // writeRules adds API rules text as a subsection. The API's text is already
@@ -339,4 +357,36 @@ func slashTable(rows []string) string {
 		b.WriteString("| " + strings.Join(c[:len(header)], " | ") + " |\n")
 	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+// proficiencyBonus is a level 1 character's bonus for proficient skills.
+const proficiencyBonus = 2
+
+func writeSkills(w writer, c *character.Character) {
+	skills := c.SkillProficiencies()
+	if len(skills) == 0 && c.Class == class.None {
+		return
+	}
+	w("## Skill Proficiencies\n\n")
+	if len(skills) > 0 {
+		w("| Skill | Ability | Bonus | From |\n|---|:---:|:---:|---|\n")
+		for _, s := range skills {
+			a := ability.ForSkill(s)
+			bonus := "-"
+			if a != ability.None {
+				if mod, err := score.Modifier(c.AbilityScore[a-1]); err == nil {
+					bonus = fmt.Sprintf("%+d", mod+proficiencyBonus)
+				}
+			}
+			from := "Class"
+			if c.HasBackgroundSkill(s) {
+				from = "Background"
+			}
+			w("| %s | %s | %s | %s |\n", skill.Get(s).Name, ability.Get(a).Abbr, bonus, from)
+		}
+		w("\n")
+	}
+	if n := c.SkillsToChoose(); n > 0 {
+		w("%d more class skill%s still to choose.\n\n", n, map[bool]string{true: "s", false: ""}[n > 1])
+	}
 }

@@ -4,7 +4,6 @@ package pages
 import (
 	"dndwiz/character"
 	"dndwiz/character/species"
-	"dndwiz/tui/pager"
 	"dndwiz/tui/shell"
 	"dndwiz/tui/style"
 
@@ -94,9 +93,7 @@ var SpeciesSizeConfig = shell.ShellConfig[string]{
 
 	OnSelect: func(c *character.Character, selectedSize string) tea.Cmd {
 		c.Size = selectedSize
-		return func() tea.Msg {
-			return pager.SwitchViewMsg(pager.Charsheet)
-		}
+		return afterSize(c) // Tieflings choose a legacy next
 	},
 
 	Content: func(c *character.Character, selectedSize string, contentWidth int) string {

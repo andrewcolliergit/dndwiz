@@ -4,6 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	"dndwiz/character/skill"
+	"dndwiz/character/species"
+	"dndwiz/character/species/subspecies"
 	"dndwiz/dndapi"
 )
 
@@ -30,6 +33,10 @@ func TestMarkdownWithDetails(t *testing.T) {
 	if strings.Index(md, "### Level 1 Features") > strings.Index(md, "## Species") {
 		t.Error("class features are out of place")
 	}
+	// The background's feat stays with its background, before the skills.
+	if strings.Index(md, "### Feat:") > strings.Index(md, "## Skill Proficiencies") {
+		t.Error("feat is separated from its background")
+	}
 	if Markdown(&c) != MarkdownWith(&c, Details{}) {
 		t.Error("Markdown should equal MarkdownWith with no details")
 	}
@@ -52,5 +59,29 @@ func TestSlashTablesBecomeTables(t *testing.T) {
 	// A single line with a slash is just text.
 	if p := paragraphs("Hit Points / Level"); p != "Hit Points / Level" {
 		t.Fatal(p)
+	}
+}
+
+func TestSubspeciesAndSkillsOnSheet(t *testing.T) {
+	c := fullCharacter() // Gold Dragonborn Wizard, Sage
+	c.SetSpecies(species.Tiefling)
+	c.Size = species.Get(species.Tiefling).Size[1]
+	c.Subspecies = subspecies.Infernal
+	c.ToggleClassSkill(skill.Insight)
+
+	md := MarkdownWith(&c, Details{SubspeciesTraits: []dndapi.Trait{{Name: "Fire Bolt", Description: "You know it."}}})
+	for _, want := range []string{
+		"*Sage • Infernal Tiefling Wizard*",
+		"- **Fiendish Legacy:** Infernal. You have Resistance to Fire damage",
+		"Level 3: Hellish Rebuke. Level 5: Darkness.",
+		"### Fiendish Legacy Traits",
+		"## Skill Proficiencies",
+		"| Arcana | INT | +4 | Background |",
+		"| Insight | WIS | +4 | Class |",
+		"1 more class skill still to choose.",
+	} {
+		if !strings.Contains(md, want) {
+			t.Errorf("missing %q\n\n%s", want, md)
+		}
 	}
 }

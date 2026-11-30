@@ -89,6 +89,8 @@ func (m *model) initView(v pager.CurrentView) {
 			m.currentModel = shell.NewShell(m.config.Character, content.SpeciesSizeConfig)
 		case pager.SpeciesAncestrySelection:
 			m.currentModel = shell.NewShell(m.config.Character, content.DraconicAncestryConfig)
+		case pager.SpeciesSubspeciesSelection:
+			m.currentModel = shell.NewShell(m.config.Character, content.SubspeciesConfig)
 		case pager.SpeciesLineageSelection:
 			m.currentModel = shell.NewShell(m.config.Character, content.ElvenLineageConfig)
 		case pager.BackgroundSelection:
@@ -99,6 +101,8 @@ func (m *model) initView(v pager.CurrentView) {
 			m.currentModel = shell.NewShell(m.config.Character, content.AbilityScoreMethodConfig)
 		case pager.AbilityScoresRoll:
 			m.currentModel = content.NewRollModel(m.config.Character, m.config.Roller)
+		case pager.SkillSelection:
+			m.currentModel = content.NewSkillsModel(m.config.Character)
 		case pager.AbilityScoresBuy:
 			m.currentModel = content.NewBuyModel(m.config.Character)
 		}

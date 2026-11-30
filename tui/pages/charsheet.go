@@ -11,9 +11,10 @@ import (
 	"dndwiz/character/background"
 	"dndwiz/character/class"
 	"dndwiz/character/score"
+	"dndwiz/character/skill"
 	"dndwiz/character/species"
-	draconic "dndwiz/character/species/draconic_ancestry"
-	elven "dndwiz/character/species/elven_lineage"
+	"dndwiz/character/species/subspecies"
+	"dndwiz/sheet"
 	"dndwiz/tui/modal"
 	"dndwiz/tui/pager"
 	"dndwiz/tui/shell"
@@ -149,6 +150,11 @@ var CharsheetConfig = shell.ShellConfig[pager.CurrentView]{
 				Data:  pager.BackgroundSelection,
 			},
 			{
+				Label: "Skills",
+				Desc:  skillsDesc(c),
+				Data:  pager.SkillSelection,
+			},
+			{
 				Label: "Ability Scores",
 				Desc:  abilityScoresDesc(c),
 				Data:  pager.AbilityScoresMethodSelection,
@@ -170,6 +176,17 @@ var CharsheetConfig = shell.ShellConfig[pager.CurrentView]{
 				Placeholder: "Enter a name",
 				Width:       30,
 				EnterHelp:   "save",
+			})
+		}
+
+		if selected == pager.SkillSelection && c.Class == class.None {
+			return modal.Choice(modal.ChoiceOptions{
+				Title: "No class yet",
+				Body:  "Your class decides which skills you can choose. Pick a class first.",
+				Options: []modal.ChoiceOption{
+					{Label: "Pick a class", Cmd: pager.SwitchTo(pager.ClassSelection)},
+					{Label: "Back"},
+				},
 			})
 		}
 
@@ -203,43 +220,7 @@ func headerDisplay(c *character.Character) string {
 }
 
 func taglineDisplay(c *character.Character) string {
-	var species_ string
-	switch c.Species {
-	case species.None:
-		// nothing chosen yet
-	case species.Dragonborn:
-		if c.DraconicAncestry != draconic.None {
-			species_ = draconic.Get(c.DraconicAncestry).Name + " "
-		}
-		species_ += species.Get(c.Species).Name
-	case species.Elf:
-		if c.ElvenLineage != elven.None {
-			species_ = elven.Get(c.ElvenLineage).Name
-		} else {
-			species_ = species.Get(c.Species).Name
-		}
-	default:
-		species_ = species.Get(c.Species).Name
-	}
-
-	var parts []string
-	if c.Background != background.None {
-		parts = append(parts, background.Get(c.Background).Name)
-	}
-
-	// Species and class read as one phrase ("Gold Dragonborn Wizard").
-	var identity []string
-	if species_ != "" {
-		identity = append(identity, species_)
-	}
-	if c.Class != class.None {
-		identity = append(identity, class.Get(c.Class).Name)
-	}
-	if len(identity) > 0 {
-		parts = append(parts, strings.Join(identity, " "))
-	}
-
-	return style.Tagline.Render(strings.Join(parts, " • "))
+	return style.Tagline.Render(sheet.Tagline(c))
 }
 
 func hasAbilityScores(c *character.Character) bool {
@@ -310,6 +291,13 @@ func speciesAttributesDisplay(c *character.Character) string {
 		style.Label.Render("Size:"), c.Size,
 		style.Label.Render("Speed:"), spec.Speed.String(),
 	)
+	if g, ok := subspecies.For(c.Species); ok {
+		choice := "not chosen yet"
+		if c.Subspecies != subspecies.None {
+			choice = subspecies.Get(c.Subspecies).Name
+		}
+		info += "\n" + style.Label.Render(g.Name+":") + " " + choice
+	}
 
 	return lipgloss.JoinVertical(lipgloss.Left, header, info)
 }
@@ -388,8 +376,37 @@ func displayCharacterOverview(c *character.Character, w int) string {
 			taglineDisplay(c),
 			abilityScoresDisplay(c),
 			primaryAbilitiesDisplay(c),
+			skillsDisplay(c),
 			speciesAttributesDisplay(c),
 			backgroundDisplay(c),
 		)
 	}
+}
+
+func skillsDesc(c *character.Character) string {
+	switch {
+	case c.Class == class.None:
+		return "Choose a class first"
+	case c.SkillsToChoose() > 0:
+		return fmt.Sprintf("%d of %d chosen (incomplete)", len(c.ClassSkills), class.Get(c.Class).SkillProficiency.Has)
+	}
+	return fmt.Sprintf("%d chosen", len(c.ClassSkills))
+}
+
+// skillsDisplay lists skill proficiencies with their bonus once scored,
+// e.g. "Athletics +5".
+func skillsDisplay(c *character.Character) string {
+	skills := c.SkillProficiencies()
+	if len(skills) == 0 {
+		return ""
+	}
+	var badges []string
+	for _, s := range skills {
+		label := skill.Get(s).Name
+		if b := bonusFor(c, s); b != "" {
+			label += " " + b
+		}
+		badges = append(badges, style.Badge.Render(label))
+	}
+	return style.Label.Render("Skill Proficiencies: ") + strings.Join(badges, " ")
 }
