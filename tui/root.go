@@ -133,6 +133,13 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case pager.SwitchViewMsg:
 		return m.switchView(pager.CurrentView(msg))
+
+	case pager.NewCharacterMsg:
+		// Reset in place: every view holds this same pointer.
+		*m.config.Character = character.NewCharacter()
+		m.viewCache = nil
+		m.initView(pager.Charsheet)
+		return m, nil
 	}
 
 	if m.currentModel != nil {

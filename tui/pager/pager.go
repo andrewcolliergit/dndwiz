@@ -74,6 +74,14 @@ func CloseModal() tea.Cmd {
 	return func() tea.Msg { return CloseModalMsg{} }
 }
 
+// NewCharacterMsg asks the root to replace the character with a blank one
+// and drop every cached view, then open the character sheet.
+type NewCharacterMsg struct{}
+
+func NewCharacter() tea.Cmd {
+	return func() tea.Msg { return NewCharacterMsg{} }
+}
+
 func ResetView() tea.Cmd {
 	return func() tea.Msg { return ResetViewMsg{} }
 }

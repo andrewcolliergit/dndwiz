@@ -10,6 +10,7 @@ import (
 	"dndwiz/character/alignment"
 	"dndwiz/character/background"
 	"dndwiz/character/class"
+	"dndwiz/character/score"
 	"dndwiz/character/species"
 	draconic "dndwiz/character/species/draconic_ancestry"
 	elven "dndwiz/character/species/elven_lineage"
@@ -146,7 +147,7 @@ var CharsheetConfig = shell.ShellConfig[pager.CurrentView]{
 			},
 			{
 				Label: "Ability Scores",
-				Desc:  c.AbilityScoreMethod.String(),
+				Desc:  abilityScoresDesc(c),
 				Data:  pager.AbilityScoresMethodSelection,
 			},
 			{
@@ -240,11 +241,42 @@ func taglineDisplay(c *character.Character) string {
 
 func hasAbilityScores(c *character.Character) bool {
 	for _, score := range c.AbilityScore {
-		if score > 8 {
+		if score > 0 {
 			return true
 		}
 	}
 	return false
+}
+
+// abilityScoresComplete reports whether the chosen method has been finished:
+// every roll placed, or all 27 points spent.
+func abilityScoresComplete(c *character.Character) bool {
+	switch c.AbilityScoreMethod {
+	case score.Roll:
+		for _, s := range c.AbilityScore {
+			if s == 0 {
+				return false
+			}
+		}
+	case score.PointBuy:
+		spent := 0
+		for _, s := range c.AbilityScore {
+			if s < 8 || s > 15 {
+				return false
+			}
+			spent += pointCost(s)
+		}
+		return spent == abilityPointBuyBudget
+	}
+	return true
+}
+
+func abilityScoresDesc(c *character.Character) string {
+	desc := c.AbilityScoreMethod.String()
+	if !abilityScoresComplete(c) {
+		desc += " (incomplete)"
+	}
+	return desc
 }
 
 func abilityScoresDisplay(c *character.Character) string {

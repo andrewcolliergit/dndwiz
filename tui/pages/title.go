@@ -35,7 +35,7 @@ var TitleConfig = shell.ShellConfig[TitleOption]{
 	OnSelect: func(c *character.Character, selected TitleOption) tea.Cmd {
 		switch selected {
 		case OptionNewGame:
-			return pager.SwitchTo(pager.Charsheet)
+			return pager.NewCharacter()
 		case OptionLoadGame:
 			// Not yet implemented
 			return nil

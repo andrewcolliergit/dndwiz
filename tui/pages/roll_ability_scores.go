@@ -183,8 +183,13 @@ func (m *rollModel) abilitySelect() {
 func (m *rollModel) rollSelect() {
 	m.focus = winAbilitiesBox
 
-	if m.c.AbilityScore[m.selectedAbility-1] > 0 {
-		m.rolled[m.firstEmptyRoll()] = m.c.AbilityScore[m.selectedAbility-1]
+	if m.selectedRoll < 0 {
+		return
+	}
+	if prev := m.c.AbilityScore[m.selectedAbility-1]; prev > 0 {
+		if i := m.firstEmptyRoll(); i >= 0 {
+			m.rolled[i] = prev // put the replaced score back in the pool
+		}
 	}
 
 	m.c.AbilityScore[m.selectedAbility-1] = m.rolled[m.selectedRoll]
@@ -345,8 +350,11 @@ func (m rollModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.height = msg.Height
 
 	case pager.ResetViewMsg:
+		// Another method overwrote c.AbilityScore. Clear it so it can't mix with the rolls.
 		if m.phase == phaseAssign {
 			m.confReset() // same as pressing Clear
+		} else {
+			m.c.AbilityScore = score.Ability{}
 		}
 
 	case spinMsg:

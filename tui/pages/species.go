@@ -150,7 +150,7 @@ var SpeciesSelectionConfig = shell.ShellConfig[species.Species]{
 	},
 
 	OnSelect: func(c *character.Character, selected species.Species) tea.Cmd {
-		c.Species = selected
+		c.SetSpecies(selected) // also clears ancestry and lineage from the old species
 		spec := species.Get(selected)
 		c.Size = spec.Size[0]
 
