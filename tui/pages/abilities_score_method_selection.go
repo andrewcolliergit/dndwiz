@@ -151,7 +151,12 @@ var AbilityScoreMethodConfig = shell.ShellConfig[pager.CurrentView]{
 			}
 
 		case pager.AbilityScoresBuy:
+			prev := c.AbilityScoreMethod
 			c.AbilityScoreMethod = score.PointBuy
+			if prev != score.PointBuy {
+				// another method overwrote c.AbilityScore, so reset the cached buy model
+				return tea.Sequence(pager.SwitchTo(val), pager.ResetView())
+			}
 		}
 		return func() tea.Msg {
 			return pager.SwitchViewMsg(val)
