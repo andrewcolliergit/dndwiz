@@ -3,7 +3,6 @@ package tui
 
 import (
 	"errors"
-	"path/filepath"
 	"time"
 
 	"dndwiz/character"
@@ -11,6 +10,7 @@ import (
 	"dndwiz/dndapi"
 	"dndwiz/pdfexport"
 	"dndwiz/sheet"
+	"dndwiz/timestamp"
 	dialog "dndwiz/tui/modal"
 	"dndwiz/tui/pager"
 	content "dndwiz/tui/pages"
@@ -29,6 +29,8 @@ type (
 		ExportDir string      // where PDFs go; empty means the current folder
 		// Library adds rules text from dnd-api. nil means local data only.
 		Library *dndapi.Library
+		// Clock dates exported PDFs. nil means the local clock only.
+		Clock timestamp.Stamper
 	}
 
 	// Exporter writes Markdown as a PDF at path and returns the path written.
@@ -332,21 +334,28 @@ func (m model) startExport() (tea.Model, tea.Cmd) {
 	snapshot := *m.config.Character
 	c := &snapshot
 	title := sheet.Title(c)
-	path, err := pdfexport.OutputPath(m.config.ExportDir, c.Name)
-	if err != nil {
-		return m, func() tea.Msg { return exportDoneMsg{err: err} }
-	}
 
-	m.modal = dialog.Busy("Exporting…", "Creating "+filepath.Base(path))
+	m.modal = dialog.Busy("Exporting…", "Creating your character sheet")
 	if m.termWidth > 0 {
 		m.modal, _ = m.modal.Update(m.bodySize())
 	}
 
-	exporter, lib := m.config.Exporter, m.config.Library
+	exporter, lib, clock, dir := m.config.Exporter, m.config.Library, m.config.Clock, m.config.ExportDir
+	if clock == nil {
+		clock = timestamp.Local{}
+	}
 	return m, func() tea.Msg {
-		// Rules text may need fetching, so gather it here, off the UI.
-		md := sheet.MarkdownWith(c, sheet.Gather(lib, c))
-		written, err := exporter.Export(md, path, title)
+		// The date and rules text may need fetching, so get them here, off
+		// the UI. A missing date just leaves it off.
+		fileDate, _, _ := clock.Stamp(timestamp.DateUnderscore)
+		sheetDate, _, _ := clock.Stamp(timestamp.DateText)
+		path, err := pdfexport.OutputPath(dir, c.Name, fileDate)
+		if err != nil {
+			return exportDoneMsg{err: err}
+		}
+		details := sheet.Gather(lib, c)
+		details.Exported = sheetDate
+		written, err := exporter.Export(sheet.MarkdownWith(c, details), path, title)
 		return exportDoneMsg{path: written, err: err}
 	}
 }

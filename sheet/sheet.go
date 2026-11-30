@@ -26,6 +26,7 @@ type Details struct {
 	SubspeciesTraits []dndapi.Trait
 	ClassFeatures    []dndapi.Feature // level 1
 	Feat             *dndapi.Feat     // the background's feat
+	Exported         string           // the export date, e.g. "November 30, 2026"
 }
 
 // Gather looks up the Details for c. Lookups that fail are left empty; lib
@@ -74,6 +75,9 @@ func MarkdownWith(c *character.Character, d Details) string {
 	w("# %s\n\n", Escape(name(c)))
 	if t := Tagline(c); t != "" {
 		w("*%s*\n\n", Escape(t))
+	}
+	if d.Exported != "" {
+		w("Exported %s\n\n", Escape(d.Exported))
 	}
 
 	writeAbilityScores(w, c)

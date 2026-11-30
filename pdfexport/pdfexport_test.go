@@ -32,15 +32,21 @@ func TestFileName(t *testing.T) {
 
 func TestOutputPath(t *testing.T) {
 	wd, _ := os.Getwd()
-	if got, _ := OutputPath("", "Vex"); got != filepath.Join(wd, "Vex.pdf") {
+	if got, _ := OutputPath("", "Vex", ""); got != filepath.Join(wd, "Vex.pdf") {
 		t.Errorf("default dir: %q", got)
 	}
 	home, _ := os.UserHomeDir()
-	if got, _ := OutputPath("~/sheets", "Vex"); got != filepath.Join(home, "sheets", "Vex.pdf") {
+	if got, _ := OutputPath("~/sheets", "Vex", ""); got != filepath.Join(home, "sheets", "Vex.pdf") {
 		t.Errorf("home dir: %q", got)
 	}
-	if got, _ := OutputPath("/tmp/x", "Vex"); got != "/tmp/x/Vex.pdf" {
+	if got, _ := OutputPath("/tmp/x", "Vex", ""); got != "/tmp/x/Vex.pdf" {
 		t.Errorf("absolute dir: %q", got)
+	}
+	if got, _ := OutputPath("/tmp/x", "Vex the Bold", "11_30_2026"); got != "/tmp/x/Vex_the_Bold_11_30_2026.pdf" {
+		t.Errorf("with a date: %q", got)
+	}
+	if got, _ := OutputPath("/tmp/x", "", "11/30/2026"); got != "/tmp/x/character_11302026.pdf" {
+		t.Errorf("unsafe date characters are dropped: %q", got)
 	}
 }
 

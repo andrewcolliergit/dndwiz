@@ -8,6 +8,7 @@ import (
 	"dndwiz/dice"
 	"dndwiz/dndapi"
 	"dndwiz/pdfexport"
+	"dndwiz/timestamp"
 	root "dndwiz/tui"
 )
 
@@ -23,6 +24,9 @@ func main() {
 		// Rules text from dnd-api, fetched in the background; screens fall
 		// back to the local model until it arrives.
 		Library: dndapi.New(os.Getenv("DNDWIZ_API_ADDR")),
+		// Dates on exported PDFs come from timestamp-micro, with the local
+		// clock as the backup.
+		Clock: timestamp.New(os.Getenv("DNDWIZ_TIME_ADDR")),
 	}
 
 	p := root.NewProgram(&cfg)

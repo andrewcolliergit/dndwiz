@@ -16,14 +16,16 @@
 #   dice-roller-micro  5555
 #   pdf-out            5556
 #   dnd-api            5557  (2024 rules)
+#   timestamp-micro    5560
 #
 # WHERE THE SERVICES LIVE
-#   Set the three folders in run.env next to this script (copy
+#   Set the four folders in run.env next to this script (copy
 #   run.env.example; run.env is git-ignored, so your paths stay yours):
 #
 #     DICE_DIR=~/git/dice-roller-micro
 #     PDF_DIR=~/git/pdf-out
 #     API_DIR=~/git/dnd-api
+#     TIME_DIR=~/git/timestamp-micro
 #
 #   An environment variable of the same name overrides run.env for one run,
 #   e.g. API_DIR=~/other/dnd-api ./run.sh. With neither, each defaults to a
@@ -40,12 +42,13 @@ RUN_DIR="$ROOT/.run"
 ENV_DICE_DIR="${DICE_DIR:-}"
 ENV_PDF_DIR="${PDF_DIR:-}"
 ENV_API_DIR="${API_DIR:-}"
-DICE_DIR="" PDF_DIR="" API_DIR=""
+ENV_TIME_DIR="${TIME_DIR:-}"
+DICE_DIR="" PDF_DIR="" API_DIR="" TIME_DIR=""
 if [ -f "$CONFIG" ]; then
 	# shellcheck source=/dev/null
 	. "$CONFIG"
 fi
-FILE_DICE_DIR="$DICE_DIR" FILE_PDF_DIR="$PDF_DIR" FILE_API_DIR="$API_DIR"
+FILE_DICE_DIR="$DICE_DIR" FILE_PDF_DIR="$PDF_DIR" FILE_API_DIR="$API_DIR" FILE_TIME_DIR="$TIME_DIR"
 
 # expand turns a leading ~ into the home folder, since run.env values are
 # often written quoted, where the shell wouldn't expand it.
@@ -71,14 +74,16 @@ resolve() {
 DICE_DIR="$(resolve "$ENV_DICE_DIR" "$FILE_DICE_DIR" "$PARENT/dice-roller-micro")"
 PDF_DIR="$(resolve "$ENV_PDF_DIR" "$FILE_PDF_DIR" "$PARENT/pdf-out")"
 API_DIR="$(resolve "$ENV_API_DIR" "$FILE_API_DIR" "$PARENT/dnd-api")"
+TIME_DIR="$(resolve "$ENV_TIME_DIR" "$FILE_TIME_DIR" "$PARENT/timestamp-micro")"
 
-NAMES="dice pdf api"
+NAMES="dice pdf api time"
 
 port_of() {
 	case "$1" in
 	dice) echo 5555 ;;
 	pdf) echo 5556 ;;
 	api) echo 5557 ;;
+	time) echo 5560 ;;
 	esac
 }
 
@@ -87,6 +92,7 @@ label_of() {
 	dice) echo "dice-roller-micro" ;;
 	pdf) echo "pdf-out" ;;
 	api) echo "dnd-api" ;;
+	time) echo "timestamp-micro" ;;
 	esac
 }
 
@@ -95,6 +101,7 @@ dir_of() {
 	dice) echo "$DICE_DIR" ;;
 	pdf) echo "$PDF_DIR" ;;
 	api) echo "$API_DIR" ;;
+	time) echo "$TIME_DIR" ;;
 	esac
 }
 
@@ -103,6 +110,7 @@ var_of() {
 	dice) echo DICE_DIR ;;
 	pdf) echo PDF_DIR ;;
 	api) echo API_DIR ;;
+	time) echo TIME_DIR ;;
 	esac
 }
 
@@ -113,6 +121,7 @@ source_of() {
 	dice) env="$ENV_DICE_DIR" file="$FILE_DICE_DIR" ;;
 	pdf) env="$ENV_PDF_DIR" file="$FILE_PDF_DIR" ;;
 	api) env="$ENV_API_DIR" file="$FILE_API_DIR" ;;
+	time) env="$ENV_TIME_DIR" file="$FILE_TIME_DIR" ;;
 	esac
 	if [ -n "$env" ]; then
 		echo "environment variable"
@@ -129,6 +138,7 @@ entry_of() {
 	dice) echo "dice_roller.py" ;;
 	pdf) echo "server.py" ;;
 	api) echo "dnd_service.py" ;;
+	time) echo "timestamp.py" ;;
 	esac
 }
 
@@ -137,7 +147,7 @@ not_found() {
 	local name="$1"
 	echo "  $(label_of "$name"): not found in $(dir_of "$name")" >&2
 	echo "    Set $(var_of "$name") in run.env to its folder (see run.env.example)," >&2
-	echo "    or run ./run.sh paths to check all three." >&2
+	echo "    or run ./run.sh paths to check all four." >&2
 }
 
 listening() { lsof -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
@@ -176,6 +186,10 @@ launch() {
 	api)
 		[ -f "$API_DIR/dnd_service.py" ] || { not_found api; return 1; }
 		(cd "$API_DIR" && ZMQ_BIND='tcp://*:5557' DND_API_VERSION=2024 exec python3 -u dnd_service.py) >"$log" 2>&1 &
+		;;
+	time)
+		[ -f "$TIME_DIR/timestamp.py" ] || { not_found time; return 1; }
+		(cd "$TIME_DIR" && exec python3 -u timestamp.py) >"$log" 2>&1 &
 		;;
 	esac
 	echo $! >"$(pid_file "$name")"
@@ -295,6 +309,7 @@ watch_logs() {
 		dice) tag="dice" color=$'\033[36m' ;; # cyan
 		pdf) tag="pdf " color=$'\033[35m' ;;  # magenta
 		api) tag="api " color=$'\033[33m' ;;  # yellow
+		time) tag="time" color=$'\033[32m' ;; # green
 		esac
 		[ -t 1 ] || color=""
 		# -F keeps following when the log is cleared or recreated.

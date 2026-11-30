@@ -47,7 +47,9 @@ func (m notice) View() string {
 		"",
 		style.Label.Render("[ "+m.opts.ButtonLabel+" ]"),
 	)
-	return style.Popup.Render(body)
+	// Popup has a fixed width; widen it for notices that ask for more room,
+	// such as one showing a file path. Width includes the 2+2 padding.
+	return style.Popup.Width(max(36, m.opts.Width+4)).Render(body)
 }
 
 func (m notice) Help() []style.Hint {

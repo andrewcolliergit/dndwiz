@@ -6,11 +6,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"dndwiz/character"
 	"dndwiz/character/class"
 	"dndwiz/dndapi"
 	"dndwiz/pdfexport"
+	"dndwiz/timestamp"
 	"dndwiz/tui/pager"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -55,7 +57,8 @@ func exportFlow(t *testing.T, ex *fakeExporter) (model, string) {
 	t.Helper()
 	c := character.NewCharacter()
 	c.Name = "Vex"
-	cfg := Config{Character: &c, Exporter: ex, ExportDir: t.TempDir()}
+	fixed := func() time.Time { return time.Date(2026, 11, 30, 14, 5, 0, 0, time.Local) }
+	cfg := Config{Character: &c, Exporter: ex, ExportDir: t.TempDir(), Clock: timestamp.Local{Now: fixed}}
 	m := model{config: &cfg, termWidth: 100, termHeight: 40}
 	m.initView(pager.Charsheet)
 
@@ -82,10 +85,13 @@ func TestExportPDF(t *testing.T) {
 	if !strings.HasPrefix(ex.md, "# Vex\n") || ex.title != "Vex - Character Sheet" {
 		t.Fatalf("exported %q / %q", ex.md, ex.title)
 	}
-	if !filepath.IsAbs(ex.path) || filepath.Base(ex.path) != "Vex.pdf" {
+	if !strings.Contains(ex.md, "Exported November 30, 2026") {
+		t.Fatalf("no export date on the sheet:\n%s", ex.md)
+	}
+	if !filepath.IsAbs(ex.path) || filepath.Base(ex.path) != "Vex_11_30_2026.pdf" {
 		t.Fatalf("path = %q", ex.path)
 	}
-	if !strings.Contains(view, "Exported") || !strings.Contains(view, "Vex.pdf") {
+	if !strings.Contains(view, "Exported") || !strings.Contains(view, "Vex_11_30_2026.pdf") {
 		t.Fatalf("notice = %s", view)
 	}
 }

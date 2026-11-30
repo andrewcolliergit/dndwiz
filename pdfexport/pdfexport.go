@@ -74,9 +74,10 @@ func (e Exporter) Export(markdown, path, title string) (string, error) {
 	return "", fmt.Errorf("PDF service sent an unexpected reply: %q", raw)
 }
 
-// OutputPath is where a character's PDF goes: dir/<name>.pdf. An empty dir
-// means the current folder. The result is absolute.
-func OutputPath(dir, name string) (string, error) {
+// OutputPath is where a character's PDF goes: dir/<name>_<stamp>.pdf, or
+// dir/<name>.pdf when stamp is empty. An empty dir means the current folder.
+// The result is absolute.
+func OutputPath(dir, name, stamp string) (string, error) {
 	if dir == "" {
 		dir = "."
 	}
@@ -91,14 +92,27 @@ func OutputPath(dir, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(abs, FileName(name)), nil
+	file := strings.TrimSuffix(FileName(name), ".pdf")
+	if s := safeName(stamp); s != "" {
+		file += "_" + s
+	}
+	return filepath.Join(abs, file+".pdf"), nil
 }
 
 // FileName turns a character name into a safe file name, e.g.
 // "Vex the Bold!" -> "Vex_the_Bold.pdf".
 func FileName(name string) string {
+	if s := safeName(name); s != "" {
+		return s + ".pdf"
+	}
+	return "character.pdf"
+}
+
+// safeName keeps letters, digits, '-' and '_', joining words with '_'.
+// It returns "" when nothing is left.
+func safeName(s string) string {
 	var b strings.Builder
-	for _, word := range strings.Fields(name) {
+	for _, word := range strings.Fields(s) {
 		var w strings.Builder
 		for _, r := range word {
 			if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '-' || r == '_' {
@@ -113,8 +127,5 @@ func FileName(name string) string {
 		}
 		b.WriteString(w.String())
 	}
-	if b.Len() == 0 {
-		return "character.pdf"
-	}
-	return b.String() + ".pdf"
+	return b.String()
 }
