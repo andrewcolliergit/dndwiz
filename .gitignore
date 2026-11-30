@@ -33,3 +33,6 @@ go.work.sum
 
 # run.sh logs and pid files
 .run/
+
+# run.sh service paths (personal; see run.env.example)
+run.env

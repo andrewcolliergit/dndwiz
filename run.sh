@@ -8,23 +8,67 @@
 #   ./run.sh start      start the services only
 #   ./run.sh stop       stop the services this script started
 #   ./run.sh status     show which services are running
+#   ./run.sh paths      show where each service is expected and if it's there
 #
 # Services and ports:
 #   dice-roller-micro  5555
 #   pdf-out            5556
 #   dnd-api            5557  (2024 rules)
 #
-# The service folders default to siblings of this repo. Override them with
-# DICE_DIR, PDF_DIR, and API_DIR. Logs and pid files go in .run/.
+# WHERE THE SERVICES LIVE
+#   Set the three folders in run.env next to this script (copy
+#   run.env.example; run.env is git-ignored, so your paths stay yours):
+#
+#     DICE_DIR=~/git/dice-roller-micro
+#     PDF_DIR=~/git/pdf-out
+#     API_DIR=~/git/dnd-api
+#
+#   An environment variable of the same name overrides run.env for one run,
+#   e.g. API_DIR=~/other/dnd-api ./run.sh. With neither, each defaults to a
+#   folder next to this repo. Logs and pid files go in .run/.
 
 set -u
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 PARENT="$(dirname "$ROOT")"
-DICE_DIR="${DICE_DIR:-$PARENT/dice-roller-micro}"
-PDF_DIR="${PDF_DIR:-$PARENT/pdf-out}"
-API_DIR="${API_DIR:-$PARENT/dnd-api}"
+CONFIG="$ROOT/run.env"
 RUN_DIR="$ROOT/.run"
+
+# Environment variables win over run.env, so remember them before loading it.
+ENV_DICE_DIR="${DICE_DIR:-}"
+ENV_PDF_DIR="${PDF_DIR:-}"
+ENV_API_DIR="${API_DIR:-}"
+DICE_DIR="" PDF_DIR="" API_DIR=""
+if [ -f "$CONFIG" ]; then
+	# shellcheck source=/dev/null
+	. "$CONFIG"
+fi
+FILE_DICE_DIR="$DICE_DIR" FILE_PDF_DIR="$PDF_DIR" FILE_API_DIR="$API_DIR"
+
+# expand turns a leading ~ into the home folder, since run.env values are
+# often written quoted, where the shell wouldn't expand it.
+expand() {
+	case "$1" in
+	"~") echo "$HOME" ;;
+	"~/"*) echo "$HOME/${1#\~/}" ;;
+	*) echo "$1" ;;
+	esac
+}
+
+# resolve picks a service folder: environment, then run.env, then default.
+resolve() {
+	local env="$1" file="$2" default="$3"
+	if [ -n "$env" ]; then
+		expand "$env"
+	elif [ -n "$file" ]; then
+		expand "$file"
+	else
+		echo "$default"
+	fi
+}
+DICE_DIR="$(resolve "$ENV_DICE_DIR" "$FILE_DICE_DIR" "$PARENT/dice-roller-micro")"
+PDF_DIR="$(resolve "$ENV_PDF_DIR" "$FILE_PDF_DIR" "$PARENT/pdf-out")"
+API_DIR="$(resolve "$ENV_API_DIR" "$FILE_API_DIR" "$PARENT/dnd-api")"
 
 NAMES="dice pdf api"
 
@@ -42,6 +86,56 @@ label_of() {
 	pdf) echo "pdf-out" ;;
 	api) echo "dnd-api" ;;
 	esac
+}
+
+dir_of() {
+	case "$1" in
+	dice) echo "$DICE_DIR" ;;
+	pdf) echo "$PDF_DIR" ;;
+	api) echo "$API_DIR" ;;
+	esac
+}
+
+var_of() {
+	case "$1" in
+	dice) echo DICE_DIR ;;
+	pdf) echo PDF_DIR ;;
+	api) echo API_DIR ;;
+	esac
+}
+
+# source_of says where a service's folder setting came from.
+source_of() {
+	local env file
+	case "$1" in
+	dice) env="$ENV_DICE_DIR" file="$FILE_DICE_DIR" ;;
+	pdf) env="$ENV_PDF_DIR" file="$FILE_PDF_DIR" ;;
+	api) env="$ENV_API_DIR" file="$FILE_API_DIR" ;;
+	esac
+	if [ -n "$env" ]; then
+		echo "environment variable"
+	elif [ -n "$file" ]; then
+		echo "run.env"
+	else
+		echo "default, next to dndwiz"
+	fi
+}
+
+# entry is the file that shows the service is really in its folder.
+entry_of() {
+	case "$1" in
+	dice) echo "dice_roller.py" ;;
+	pdf) echo "server.py" ;;
+	api) echo "dnd_service.py" ;;
+	esac
+}
+
+# not_found explains how to point run.sh at a service it can't find.
+not_found() {
+	local name="$1"
+	echo "  $(label_of "$name"): not found in $(dir_of "$name")" >&2
+	echo "    Set $(var_of "$name") in run.env to its folder (see run.env.example)," >&2
+	echo "    or run ./run.sh paths to check all three." >&2
 }
 
 listening() { lsof -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
@@ -69,15 +163,16 @@ launch() {
 
 	case "$name" in
 	dice)
-		[ -f "$DICE_DIR/dice_roller.py" ] || { echo "  dice-roller-micro: not found in $DICE_DIR" >&2; return 1; }
+		[ -f "$DICE_DIR/dice_roller.py" ] || { not_found dice; return 1; }
 		(cd "$DICE_DIR" && exec python3 -u dice_roller.py) >"$log" 2>&1 &
 		;;
 	pdf)
-		[ -x "$PDF_DIR/.venv/bin/python" ] || { echo "  pdf-out: no .venv in $PDF_DIR (see its README)" >&2; return 1; }
+		[ -f "$PDF_DIR/server.py" ] || { not_found pdf; return 1; }
+		[ -x "$PDF_DIR/.venv/bin/python" ] || { echo "  pdf-out: no .venv in $PDF_DIR yet; set it up as its README says" >&2; return 1; }
 		(cd "$PDF_DIR" && exec .venv/bin/python -u server.py --bind 'tcp://*:5556') >"$log" 2>&1 &
 		;;
 	api)
-		[ -f "$API_DIR/dnd_service.py" ] || { echo "  dnd-api: not found in $API_DIR" >&2; return 1; }
+		[ -f "$API_DIR/dnd_service.py" ] || { not_found api; return 1; }
 		(cd "$API_DIR" && ZMQ_BIND='tcp://*:5557' DND_API_VERSION=2024 exec python3 -u dnd_service.py) >"$log" 2>&1 &
 		;;
 	esac
@@ -154,8 +249,24 @@ status() {
 	done
 }
 
+paths() {
+	local name dir found
+	if [ -f "$CONFIG" ]; then
+		echo "Config: run.env"
+	else
+		echo "Config: no run.env (copy run.env.example to set your paths)"
+	fi
+	for name in $NAMES; do
+		dir="$(dir_of "$name")"
+		found="found"
+		[ -f "$dir/$(entry_of "$name")" ] || found="NOT FOUND"
+		printf "  %-18s %s\n  %-18s %s, from %s\n" "$(label_of "$name")" "$dir" "" "$found" "$(source_of "$name")"
+	done
+}
+
 case "${1:-}" in
 start) start_all ;;
+paths) paths ;;
 stop) stop_all ;;
 status) status ;;
 "" | --keep)
@@ -167,7 +278,7 @@ status) status ;;
 	echo "Starting dndwiz..."
 	(cd "$ROOT" && go run .)
 	;;
--h | --help | help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' ;;
+-h | --help | help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//' ;;
 *)
 	echo "unknown command: $1 (try ./run.sh --help)" >&2
 	exit 2
