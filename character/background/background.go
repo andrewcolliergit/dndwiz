@@ -38,8 +38,8 @@ var info = [...]Info{
 		Abilities: [3]ability.Ability{ability.Intelligence, ability.Wisdom, ability.Charisma},
 		Skills:    [2]skill.Skill{skill.Insight, skill.Religion},
 		Feat:      feat.MagicInitiate,
-		Tool:      "Caligrapher's Supplies",
-		Equipment: [2]string{"Caligrapher's Supplies, Book (prayers), Holy Symbol, Parchment (10 sheets), Robe, 8 GP", "50 GP"},
+		Tool:      "Calligrapher's Supplies",
+		Equipment: [2]string{"Calligrapher's Supplies, Book (prayers), Holy Symbol, Parchment (10 sheets), Robe, 8 GP", "50 GP"},
 		Desc:      "You spent your youth in a temple, serving a deity or faith. You acted as an intermediary between the sacred realm and the mortal world, performing rites and offering sacrifices to conduct worship.",
 	},
 	Criminal: {
@@ -56,8 +56,8 @@ var info = [...]Info{
 		Abilities: [3]ability.Ability{ability.Constitution, ability.Intelligence, ability.Wisdom},
 		Skills:    [2]skill.Skill{skill.Arcana, skill.History},
 		Feat:      feat.MagicInitiate,
-		Tool:      "Caligrapher's Supplies",
-		Equipment: [2]string{"Quarterstaff, Caligrapher's Supplies, Book (history), Parchment (8 sheets), Robe, 8 GP", "50 GP"},
+		Tool:      "Calligrapher's Supplies",
+		Equipment: [2]string{"Quarterstaff, Calligrapher's Supplies, Book (history), Parchment (8 sheets), Robe, 8 GP", "50 GP"},
 		Desc:      "You spent years studying manuscripts, scrolls, and ancient lore in academies or monasteries. Your sharp mind hungers for knowledge, seeking answers to the multiverse's deepest mysteries.",
 	},
 	Soldier: {

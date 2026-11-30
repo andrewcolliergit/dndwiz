@@ -18,12 +18,13 @@ type pause struct {
 	cursor int
 }
 
-// Pause opens the pause menu modal.
-func Pause() tea.Cmd {
+// Pause opens the pause menu modal. export runs when Export is chosen; nil
+// shows Export as not available.
+func Pause(export tea.Cmd) tea.Cmd {
 	items := []pauseItem{
 		{"Resume", pager.CloseModal()},
-		{"Save", nil},   // TODO
-		{"Export", nil}, // TODO
+		{"Save", nil}, // TODO
+		{"Export PDF", export},
 		{"Quit to Title", Confirm(Options{
 			Title:     "Quit to title?",
 			Body:      "Unsaved changes will be lost.",

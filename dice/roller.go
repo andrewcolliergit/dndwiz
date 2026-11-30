@@ -1,7 +1,6 @@
 package dice
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -10,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/go-zeromq/zmq4"
+	"dndwiz/internal/zmqreq"
 )
 
 // Request asks for Batch separate rolls of Count dice with Sides faces each,
@@ -96,11 +95,7 @@ func (Local) Roll(r Request) (Result, error) {
 // DefaultAddr is where dice-roller-micro listens by default.
 const DefaultAddr = "tcp://127.0.0.1:5555"
 
-// Remote asks the dice-roller-micro service over ZeroMQ.
-//
-// Each roll opens its own REQ socket. A REQ socket that misses a reply is
-// stuck, so a fresh socket per request is the simplest way to recover from
-// timeouts. The service is local, so the extra connection is cheap.
+// Remote asks the dice-roller-micro service over ZeroMQ, one connection per roll.
 type Remote struct {
 	Addr    string
 	Timeout time.Duration
@@ -113,44 +108,15 @@ func (rm Remote) Roll(r Request) (Result, error) {
 	if err := r.Validate(); err != nil {
 		return Result{}, err
 	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), rm.Timeout)
-	defer cancel()
-
-	sock := zmq4.NewReq(ctx, zmq4.WithDialerMaxRetries(0), zmq4.WithDialerTimeout(rm.Timeout))
-	defer sock.Close()
-
-	reply := make(chan string, 1)
-	failed := make(chan error, 1)
-	go func() {
-		if err := sock.Dial(rm.Addr); err != nil {
-			failed <- err
-			return
-		}
-		if err := sock.Send(zmq4.NewMsgString(r.String())); err != nil {
-			failed <- err
-			return
-		}
-		msg, err := sock.Recv()
-		if err != nil {
-			failed <- err
-			return
-		}
-		reply <- string(msg.Bytes())
-	}()
-
-	select {
-	case s := <-reply:
-		totals, err := parseReply(s, r.Batch)
-		if err != nil {
-			return Result{}, err
-		}
-		return Result{Totals: totals, Source: SourceService}, nil
-	case err := <-failed:
-		return Result{}, fmt.Errorf("dice service at %s: %w", rm.Addr, err)
-	case <-ctx.Done():
-		return Result{}, fmt.Errorf("dice service at %s: no reply within %v", rm.Addr, rm.Timeout)
+	s, err := zmqreq.Do(rm.Addr, r.String(), rm.Timeout)
+	if err != nil {
+		return Result{}, fmt.Errorf("dice service at %w", err)
 	}
+	totals, err := parseReply(s, r.Batch)
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{Totals: totals, Source: SourceService}, nil
 }
 
 func parseReply(s string, batch int) ([]int, error) {

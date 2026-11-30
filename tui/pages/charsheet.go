@@ -54,9 +54,12 @@ var CharsheetConfig = shell.ShellConfig[pager.CurrentView]{
 			p("Move the cursor up and down the menu. Press Enter or Space on an item to edit it. "+
 				"When you finish, you return here and the sheet updates to show your choices."),
 			"",
-			p("Press Esc to open the pause menu, where you can resume, or quit to the title "+
-				"screen or the program. Save and Export are listed but not available yet, so "+
-				"unsaved characters are lost when you quit."),
+			p("Press Esc to open the pause menu, where you can resume, export your character "+
+				"sheet as a PDF, or quit to the title screen or the program. Save is listed but "+
+				"not available yet, so characters you haven't exported are lost when you quit."),
+			"",
+			p("Export PDF needs the pdf-out service running. The PDF is saved in the folder "+
+				"you started dndwiz from, named after your character."),
 			"",
 			p("If the sheet is longer than the screen, scroll it with Shift+↑/↓."),
 			style.TypesetDivider(w),

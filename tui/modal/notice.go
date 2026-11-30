@@ -13,6 +13,7 @@ type NoticeOptions struct {
 	Title, Body string
 	ButtonLabel string  // defaults to "OK"
 	OnClose     tea.Cmd // runs after the modal closes
+	Width       int     // body width; defaults to 30
 }
 
 type notice struct{ opts NoticeOptions }
@@ -20,6 +21,9 @@ type notice struct{ opts NoticeOptions }
 func Notice(o NoticeOptions) tea.Cmd {
 	if o.ButtonLabel == "" {
 		o.ButtonLabel = "OK"
+	}
+	if o.Width == 0 {
+		o.Width = 30
 	}
 	return pager.OpenModal(notice{opts: o})
 }
@@ -39,7 +43,7 @@ func (m notice) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m notice) View() string {
 	body := lipgloss.JoinVertical(lipgloss.Left,
 		style.Title.Render(m.opts.Title),
-		style.TypesetBody(m.opts.Body, 30),
+		style.TypesetBody(m.opts.Body, m.opts.Width),
 		"",
 		style.Label.Render("[ "+m.opts.ButtonLabel+" ]"),
 	)
@@ -53,4 +57,22 @@ func (m notice) Help() []style.Hint {
 			Desc: "ok",
 		},
 	}
+}
+
+// busy is a notice with no button, shown while background work runs. The
+// root replaces it when the work finishes; ctrl+c still quits.
+type busy struct{ title, body string }
+
+// Busy returns a modal that shows title and body and ignores keys.
+func Busy(title, body string) tea.Model { return busy{title, body} }
+
+func (m busy) Init() tea.Cmd                       { return nil }
+func (m busy) Update(tea.Msg) (tea.Model, tea.Cmd) { return m, nil }
+func (m busy) Help() []style.Hint                  { return nil }
+
+func (m busy) View() string {
+	return style.Popup.Render(lipgloss.JoinVertical(lipgloss.Left,
+		style.Title.Render(m.title),
+		style.TypesetBody(m.body, 30),
+	))
 }

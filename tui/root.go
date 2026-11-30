@@ -2,8 +2,13 @@
 package tui
 
 import (
+	"errors"
+	"path/filepath"
+
 	"dndwiz/character"
 	"dndwiz/dice"
+	"dndwiz/pdfexport"
+	"dndwiz/sheet"
 	dialog "dndwiz/tui/modal"
 	"dndwiz/tui/pager"
 	content "dndwiz/tui/pages"
@@ -18,6 +23,19 @@ type (
 	Config struct {
 		Character *character.Character
 		Roller    dice.Roller // nil means local dice only
+		Exporter  Exporter    // nil disables Export PDF
+		ExportDir string      // where PDFs go; empty means the current folder
+	}
+
+	// Exporter writes Markdown as a PDF at path and returns the path written.
+	Exporter interface {
+		Export(markdown, path, title string) (string, error)
+	}
+
+	exportStartMsg struct{}
+	exportDoneMsg  struct {
+		path string
+		err  error
 	}
 
 	model struct {
@@ -117,7 +135,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.String() == "esc" {
 			switch m.state {
 			case pager.Charsheet:
-				return m, dialog.Pause()
+				var export tea.Cmd
+				if m.config.Exporter != nil {
+					export = func() tea.Msg { return exportStartMsg{} }
+				}
+				return m, dialog.Pause(export)
 			case pager.AbilityScoresRoll:
 				// the roll model decides: notice first, or leave immediately
 			default:
@@ -135,6 +157,12 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case pager.SwitchViewMsg:
 		return m.switchView(pager.CurrentView(msg))
+
+	case exportStartMsg:
+		return m.startExport()
+
+	case exportDoneMsg:
+		return m, exportResult(msg)
 
 	case pager.NewCharacterMsg:
 		// Reset in place: every view holds this same pointer.
@@ -228,4 +256,46 @@ func (m *model) switchView(page pager.CurrentView) (tea.Model, tea.Cmd) {
 	m.currentModel, cmd = m.currentModel.Update(pager.EnteredMsg{})
 	m.viewCache[m.state] = m.currentModel
 	return *m, cmd
+}
+
+// startExport swaps the pause menu for a "Exporting…" notice and renders the
+// sheet in the background. The Markdown is built now, so later edits to the
+// character can't race with the export.
+func (m model) startExport() (tea.Model, tea.Cmd) {
+	c := m.config.Character
+	md, title := sheet.Markdown(c), sheet.Title(c)
+	path, err := pdfexport.OutputPath(m.config.ExportDir, c.Name)
+	if err != nil {
+		return m, func() tea.Msg { return exportDoneMsg{err: err} }
+	}
+
+	m.modal = dialog.Busy("Exporting…", "Creating "+filepath.Base(path))
+	if m.termWidth > 0 {
+		m.modal, _ = m.modal.Update(m.bodySize())
+	}
+
+	exporter := m.config.Exporter
+	return m, func() tea.Msg {
+		written, err := exporter.Export(md, path, title)
+		return exportDoneMsg{path: written, err: err}
+	}
+}
+
+// exportResult opens a notice saying where the PDF went, or why it failed.
+func exportResult(msg exportDoneMsg) tea.Cmd {
+	opts := dialog.NoticeOptions{Title: "Exported", Width: 56}
+	switch {
+	case msg.err == nil:
+		opts.Body = "Your character sheet was saved to:\n\n" + msg.path
+	case errors.Is(msg.err, pdfexport.ErrUnavailable):
+		opts.Title = "PDF service not running"
+		opts.Body = "Couldn't reach the PDF service, so nothing was exported. " +
+			"Start it from the pdf-out folder with:\n\n" +
+			".venv/bin/python server.py --bind 'tcp://*:5556'\n\n" +
+			"Then choose Export PDF again.\n\n(" + msg.err.Error() + ")"
+	default:
+		opts.Title = "Export failed"
+		opts.Body = msg.err.Error()
+	}
+	return dialog.Notice(opts)
 }
