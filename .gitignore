@@ -30,3 +30,6 @@ go.work.sum
 
 # Environment
 .DS_Store
+
+# run.sh logs and pid files
+.run/
