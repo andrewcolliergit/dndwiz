@@ -9,6 +9,8 @@
 #   ./run.sh stop       stop the services this script started
 #   ./run.sh status     show which services are running
 #   ./run.sh paths      show where each service is expected and if it's there
+#   ./run.sh watch      follow all the service logs in one stream (Ctrl+C to
+#                       stop watching; the services keep running)
 #
 # Services and ports:
 #   dice-roller-micro  5555
@@ -264,9 +266,51 @@ paths() {
 	done
 }
 
+# watch follows every service log at once, tagging each line with its
+# service. It shows the last few lines of each log first, then new lines as
+# they arrive. Logs are cleared when run.sh restarts a service; watch keeps
+# following the new log.
+watch_logs() {
+	mkdir -p "$RUN_DIR"
+	local name tag color reset="" bold=""
+	if [ -t 1 ]; then
+		reset=$'\033[0m'
+		bold=$'\033[1m'
+	fi
+
+	echo "${bold}Watching service logs in .run/ (Ctrl+C to stop; the services keep running)${reset}"
+	for name in $NAMES; do
+		listening "$(port_of "$name")" && owned "$name" && continue
+		if listening "$(port_of "$name")"; then
+			echo "  note: $(label_of "$name") was started outside run.sh, so its log isn't here"
+		else
+			echo "  note: $(label_of "$name") isn't running yet; its lines appear once ./run.sh starts it"
+		fi
+	done
+	echo
+
+	for name in $NAMES; do
+		touch "$RUN_DIR/$name.log" # so tail can follow a log that doesn't exist yet
+		case "$name" in
+		dice) tag="dice" color=$'\033[36m' ;; # cyan
+		pdf) tag="pdf " color=$'\033[35m' ;;  # magenta
+		api) tag="api " color=$'\033[33m' ;;  # yellow
+		esac
+		[ -t 1 ] || color=""
+		# -F keeps following when the log is cleared or recreated.
+		tail -n 5 -F "$RUN_DIR/$name.log" 2>/dev/null |
+			awk -v tag="$color[$tag]$reset " '{ print tag $0; fflush() }' &
+	done
+	# A script's background jobs ignore Ctrl+C, so on Ctrl+C (or a kill) stop
+	# the whole group ourselves: every tail and awk, then this script.
+	trap 'trap - INT TERM; echo; kill 0 2>/dev/null; exit 0' INT TERM
+	wait
+}
+
 case "${1:-}" in
 start) start_all ;;
 paths) paths ;;
+watch) watch_logs ;;
 stop) stop_all ;;
 status) status ;;
 "" | --keep)
@@ -278,7 +322,7 @@ status) status ;;
 	echo "Starting dndwiz..."
 	(cd "$ROOT" && go run .)
 	;;
--h | --help | help) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//' ;;
+-h | --help | help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0" ;;
 *)
 	echo "unknown command: $1 (try ./run.sh --help)" >&2
 	exit 2
