@@ -74,6 +74,10 @@ func CloseModal() tea.Cmd {
 	return func() tea.Msg { return CloseModalMsg{} }
 }
 
+// EnteredMsg is sent to a view each time it becomes the current view, so a
+// cached view can restart anything that stopped while it was hidden.
+type EnteredMsg struct{}
+
 // NewCharacterMsg asks the root to replace the character with a blank one
 // and drop every cached view, then open the character sheet.
 type NewCharacterMsg struct{}

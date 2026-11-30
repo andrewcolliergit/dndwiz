@@ -3,6 +3,7 @@ package tui
 
 import (
 	"dndwiz/character"
+	"dndwiz/dice"
 	dialog "dndwiz/tui/modal"
 	"dndwiz/tui/pager"
 	content "dndwiz/tui/pages"
@@ -16,6 +17,7 @@ import (
 type (
 	Config struct {
 		Character *character.Character
+		Roller    dice.Roller // nil means local dice only
 	}
 
 	model struct {
@@ -61,7 +63,7 @@ func (m *model) initView(v pager.CurrentView) {
 		case pager.AbilityScoresMethodSelection:
 			m.currentModel = shell.NewShell(m.config.Character, content.AbilityScoreMethodConfig)
 		case pager.AbilityScoresRoll:
-			m.currentModel = content.NewRollModel(m.config.Character)
+			m.currentModel = content.NewRollModel(m.config.Character, m.config.Roller)
 		case pager.AbilityScoresBuy:
 			m.currentModel = content.NewBuyModel(m.config.Character)
 		}
@@ -138,8 +140,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Reset in place: every view holds this same pointer.
 		*m.config.Character = character.NewCharacter()
 		m.viewCache = nil
-		m.initView(pager.Charsheet)
-		return m, nil
+		return m.switchView(pager.Charsheet)
 	}
 
 	if m.currentModel != nil {
@@ -215,13 +216,16 @@ func (m *model) propagateSize() {
 func (m *model) up() (tea.Model, tea.Cmd) {
 	p, ok := pager.Parent(m.state)
 	if !ok {
-		return m, nil
+		return *m, nil
 	}
-	m.initView(p)
-	return m, nil
+	return m.switchView(p)
 }
 
+// switchView makes page current and tells it so with EnteredMsg.
 func (m *model) switchView(page pager.CurrentView) (tea.Model, tea.Cmd) {
 	m.initView(page)
-	return m, nil
+	var cmd tea.Cmd
+	m.currentModel, cmd = m.currentModel.Update(pager.EnteredMsg{})
+	m.viewCache[m.state] = m.currentModel
+	return *m, cmd
 }

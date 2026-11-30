@@ -14,7 +14,6 @@ import (
 	"dndwiz/character/species"
 	draconic "dndwiz/character/species/draconic_ancestry"
 	elven "dndwiz/character/species/elven_lineage"
-	"dndwiz/dice"
 )
 
 type CharacterID string
@@ -30,7 +29,7 @@ type Character struct {
 	Background          background.Background
 	PrimaryAbilities    ability.Abilities
 	AbilityScore        score.Ability
-	RolledAbilityScores [6]int
+	RolledAbilityScores [6]int // the character's one set of rolls; zero until rolled
 	AbilityScoreMethod  score.Method
 	Alignment           alignment.Alignment
 }
@@ -43,9 +42,9 @@ func generateRandomID() CharacterID {
 
 func NewCharacter() Character {
 	return Character{
-		ID:                  generateRandomID(),
-		Name:                "New Adventurer",
-		RolledAbilityScores: dice.RollAllAbilityScores(),
+		ID:   generateRandomID(),
+		Name: "New Adventurer",
+		// RolledAbilityScores stays empty until the player rolls.
 	}
 }
 

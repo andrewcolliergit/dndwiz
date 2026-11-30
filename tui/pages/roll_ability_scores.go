@@ -57,6 +57,55 @@ func spinTick(gen int) tea.Cmd {
 	return tea.Tick(spinInterval, func(time.Time) tea.Msg { return spinMsg{gen: gen} })
 }
 
+// dieRolledMsg carries the value for the die the player just stopped.
+// scoresRolledMsg carries all six auto-rolled scores. req matches the request
+// that is still wanted, so a late reply to an abandoned request is ignored.
+type (
+	dieRolledMsg struct {
+		req    int
+		value  int
+		source dice.Source
+	}
+	scoresRolledMsg struct {
+		req    int
+		scores [6]int
+		source dice.Source
+	}
+)
+
+var (
+	oneD6         = dice.Request{Batch: 1, Count: 1, Sides: 6, Drop: 0}
+	abilityScores = dice.Request{Batch: 6, Count: 4, Sides: 6, Drop: 1}
+)
+
+// requestDie asks the roller for one d6. A roller error (only possible with a
+// broken roller) falls back to a local roll so the screen never gets stuck.
+func requestDie(r dice.Roller, req int) tea.Cmd {
+	return func() tea.Msg {
+		res, err := r.Roll(oneD6)
+		if err != nil || len(res.Totals) != 1 {
+			return dieRolledMsg{req: req, value: dice.D6.Roll(), source: dice.SourceLocal}
+		}
+		return dieRolledMsg{req: req, value: res.Totals[0], source: res.Source}
+	}
+}
+
+// requestScores asks the roller for six 4d6-drop-lowest scores.
+func requestScores(r dice.Roller, req int) tea.Cmd {
+	return func() tea.Msg {
+		var msg scoresRolledMsg
+		msg.req = req
+		res, err := r.Roll(abilityScores)
+		if err != nil || len(res.Totals) != len(msg.scores) {
+			msg.scores, msg.source = dice.RollAllAbilityScores(), dice.SourceLocal
+			return msg
+		}
+		copy(msg.scores[:], res.Totals)
+		msg.source = res.Source
+		return msg
+	}
+}
+
 // sumDropLowest returns the sum of the three highest dice and the index of the dropped die.
 func sumDropLowest(d [4]int) (sum, dropped int) {
 	total := 0
@@ -71,6 +120,7 @@ func sumDropLowest(d [4]int) (sum, dropped int) {
 
 type rollModel struct {
 	c        *character.Character
+	roller   dice.Roller
 	phase    rollPhase
 	swapFrom ability.Ability
 	width    int
@@ -87,6 +137,13 @@ type rollModel struct {
 	spinning  bool
 	spinGen   int
 
+	// waiting on the roller; reqID identifies the request still wanted
+	awaitingDie    bool
+	awaitingScores bool
+	reqID          int
+	source         dice.Source
+	hasSource      bool // a roll has come back, so source is meaningful
+
 	// assign phase
 	rolled          [6]int
 	rolledCache     [6]int
@@ -97,10 +154,14 @@ type rollModel struct {
 	confIndex       confSel
 }
 
-func NewRollModel(c *character.Character) tea.Model {
+func NewRollModel(c *character.Character, r dice.Roller) tea.Model {
+	if r == nil {
+		r = dice.Local{}
+	}
 	c.AbilityScore = score.Ability{}
 	return rollModel{
 		c:               c,
+		roller:          r,
 		phase:           phaseIntro,
 		introIndex:      introRoll,
 		dropped:         -1,
@@ -260,8 +321,19 @@ func (m *rollModel) startSpin() tea.Cmd {
 	return spinTick(m.spinGen)
 }
 
+// stopDie asks the roller for the stopped die's value. The die keeps spinning
+// until settleDie receives it.
 func (m *rollModel) stopDie() tea.Cmd {
-	m.dice[m.dieIndex] = dice.D6.Roll()
+	m.reqID++
+	m.awaitingDie = true
+	return requestDie(m.roller, m.reqID)
+}
+
+// settleDie fixes the stopped die at value and starts the next one, or totals
+// the set once all four have settled.
+func (m *rollModel) settleDie(value int) tea.Cmd {
+	m.awaitingDie = false
+	m.dice[m.dieIndex] = value
 	m.dieIndex++
 
 	if m.dieIndex < len(m.dice) {
@@ -357,6 +429,39 @@ func (m rollModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.c.AbilityScore = score.Ability{}
 		}
 
+	case dieRolledMsg:
+		if m.phase == phaseDice && m.awaitingDie && msg.req == m.reqID {
+			m.source, m.hasSource = msg.source, true
+			return m, m.settleDie(msg.value)
+		}
+
+	case scoresRolledMsg:
+		if m.phase == phaseIntro && m.awaitingScores && msg.req == m.reqID {
+			m.awaitingScores = false
+			m.source, m.hasSource = msg.source, true
+			m.c.RolledAbilityScores = msg.scores
+			m.rolled, m.rolledCache = msg.scores, msg.scores
+			m.c.AbilityScore = score.Ability{}
+			m.enterAssign()
+		}
+
+	case pager.EnteredMsg:
+		// Messages sent while another screen was showing never reached this
+		// model: restart the spin and re-send any request still wanted.
+		var cmds []tea.Cmd
+		if m.phase == phaseDice && m.spinning {
+			m.spinGen++
+			cmds = append(cmds, spinTick(m.spinGen))
+		}
+		if m.awaitingDie {
+			cmds = append(cmds, m.stopDie())
+		}
+		if m.awaitingScores {
+			m.reqID++
+			cmds = append(cmds, requestScores(m.roller, m.reqID))
+		}
+		return m, tea.Batch(cmds...)
+
 	case spinMsg:
 		if m.phase == phaseDice && m.spinning && msg.gen == m.spinGen {
 			m.dice[m.dieIndex] = dice.D6.Roll()
@@ -391,11 +496,20 @@ func (m rollModel) updateIntro(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.introIndex++
 		}
 	case "enter":
+		if m.awaitingScores {
+			return m, nil // already rolling
+		}
 		if m.introIndex == introRoll {
 			cmd := m.beginManualRolling()
 			return m, cmd
 		}
-		m.enterAssign() // auto-roll: scores are already rolled
+		if m.c.RolledAbilityScores != ([6]int{}) {
+			m.enterAssign() // this character already has its one set of rolls
+			return m, nil
+		}
+		m.reqID++
+		m.awaitingScores = true
+		return m, requestScores(m.roller, m.reqID)
 	}
 	return m, nil
 }
@@ -403,6 +517,9 @@ func (m rollModel) updateIntro(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 func (m rollModel) updateDice(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if msg.String() != "enter" {
 		return m, nil
+	}
+	if m.awaitingDie {
+		return m, nil // already asked for this die
 	}
 	if m.spinning {
 		cmd := m.stopDie()
@@ -481,15 +598,18 @@ func (m rollModel) View() string {
 }
 
 func (m rollModel) Help() []style.Hint {
+	var h []style.Hint
 	switch m.phase {
 	case phaseIntro:
-		_, h := m.introView()
-		return h
+		_, h = m.introView()
 	case phaseDice:
-		_, h := m.diceView()
-		return h
+		_, h = m.diceView()
+	default:
+		_, h = m.assignView()
 	}
-	_, h := m.assignView()
+	if m.hasSource {
+		h = append(h, style.Hint{Key: "rolled by", Desc: m.source.String()})
+	}
 	return h
 }
 
@@ -515,6 +635,10 @@ func (m rollModel) introView() (string, []style.Hint) {
 		"   ",
 		opt("Auto-roll", m.introIndex == introAuto),
 	))
+
+	if m.awaitingScores {
+		options = m.center(style.Desc.Render("Rolling…"))
+	}
 
 	body := lipgloss.JoinVertical(lipgloss.Center, title, " ", desc, "", options)
 	help := []style.Hint{

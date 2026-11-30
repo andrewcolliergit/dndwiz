@@ -7,6 +7,7 @@ import (
 	"dndwiz/character/score"
 	"dndwiz/character/species"
 	draconic "dndwiz/character/species/draconic_ancestry"
+	"dndwiz/dice"
 	"dndwiz/tui/pager"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -15,7 +16,7 @@ import (
 // Leaving Roll at the intro, applying Standard Array, then auto-rolling used to panic.
 func TestRollAfterStandardArrayDoesNotCrash(t *testing.T) {
 	c := character.NewCharacter()
-	var m tea.Model = NewRollModel(&c)
+	var m tea.Model = NewRollModel(&c, dice.Local{})
 	c.AbilityScore = score.Ability{15, 14, 13, 12, 10, 8}
 	m, _ = m.Update(pager.ResetViewMsg{})
 
@@ -25,7 +26,8 @@ func TestRollAfterStandardArrayDoesNotCrash(t *testing.T) {
 
 	enter := tea.KeyMsg{Type: tea.KeyEnter}
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRight}) // auto-roll
-	m, _ = m.Update(enter)                          // start assigning
+	m, cmd := m.Update(enter)                       // auto-roll asks the roller
+	m, _ = m.Update(cmd())                          // scores arrive: start assigning
 	m, _ = m.Update(enter)                          // pick STR
 	m, _ = m.Update(enter)                          // place a roll
 
