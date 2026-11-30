@@ -6,7 +6,7 @@ type Skill int
 const (
 	None Skill = iota
 	Acrobatics
-	AnimalHealing
+	AnimalHandling
 	Arcana
 	Athletics
 	Deception
@@ -27,7 +27,7 @@ const (
 
 var All = []Skill{
 	Acrobatics,
-	AnimalHealing,
+	AnimalHandling,
 	Arcana,
 	Athletics,
 	Deception,
@@ -57,8 +57,8 @@ var skillInfo = [...]Info{
 	Acrobatics: {
 		Name: "Acrobatics",
 	},
-	AnimalHealing: {
-		Name: "Animal Healing",
+	AnimalHandling: {
+		Name: "Animal Handling",
 	},
 	Arcana: {
 		Name: "Arcana",

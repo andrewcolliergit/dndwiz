@@ -19,7 +19,7 @@ const (
 )
 
 var TitleConfig = shell.ShellConfig[TitleOption]{
-	ContentTitle: "D&D Chararacter Sheet Wizard",
+	ContentTitle: "D&D Character Sheet Wizard",
 	MenuTitle:    "Main Menu",
 	MenuHeight:   12,
 	Layout:       shell.LayoutCentered,

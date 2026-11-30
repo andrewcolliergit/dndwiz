@@ -69,7 +69,7 @@ var info = [...]Info{
 		Size:         Size{"Medium (about 5-7 feet tall)"},
 		Speed:        30,
 		Desc:         "The ancestors of dragonborn hatched from the eggs of chromatic and metallic dragons.",
-		Traits:       "Dragon Ancestry, Breath Weapon, Damage Resistance, Darkvision, Draconic Flight",
+		Traits:       "Draconic Ancestry, Breath Weapon, Damage Resistance, Darkvision, Draconic Flight",
 	},
 	Dwarf: {
 		Name:         "Dwarf",
@@ -117,23 +117,23 @@ var info = [...]Info{
 		Size:         Size{"Medium (about 4-7 feet tall)", "Small (about 2-4 feet tall)"},
 		Speed:        30,
 		Desc:         "Found throughout the multiverse, humans are as varied as they are numerous.",
-		Traits:       "Resourceful, Skillful, Versitile",
+		Traits:       "Resourceful, Skillful, Versatile",
 	},
 	Orc: {
 		Name:         "Orc",
 		CreatureType: "Humanoid",
 		Size:         Size{"Medium (about 6-7 feet tall)"},
 		Speed:        30,
-		Desc:         "Orcs are equipped with gifths to help them wander great plains, vast caverns, and churning seas.",
+		Desc:         "Orcs are equipped with gifts to help them wander great plains, vast caverns, and churning seas.",
 		Traits:       "Adrenaline Rush, Darkvision, Relentless Endurance",
 	},
 	Tiefling: {
 		Name:         "Tiefling",
 		CreatureType: "Humanoid",
-		Size:         Size{"Medium (about 4-7 feet tall", "Small (about 2-4 feet tall)"},
+		Size:         Size{"Medium (about 4-7 feet tall)", "Small (about 2-4 feet tall)"},
 		Speed:        30,
 		Desc:         "Tieflings are either born in the Lower Planes or have fiendish ancestors who originated there.",
-		Traits:       "Darkvision, fiendish Legacy, Otherworldly Presence",
+		Traits:       "Darkvision, Fiendish Legacy, Otherworldly Presence",
 	},
 }
 

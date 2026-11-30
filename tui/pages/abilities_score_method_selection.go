@@ -180,14 +180,14 @@ var AbilityScoreMethodConfig = shell.ShellConfig[pager.CurrentView]{
 
 		case pager.AbilityScoresBuy:
 			title = "Point Buy"
-			desc = "You may elect to customize your skill points as you see fit using Point Buy. With this method, you will be given a budget of 27 points to spend on skill point levels, where each level purchased becomes increasingly expensive."
+			desc = "You may elect to customize your ability scores as you see fit using Point Buy. With this method, you will be given a budget of 27 points to spend raising your scores, where each step becomes increasingly expensive."
 
 		// Standard Array
 		case pager.Charsheet:
 			preview := character.Character{AbilityScore: class.Get(c.Class).StdArray}
 			box := style.TypesetScores(&preview, ability.None, false)
 			title = "Standard Array"
-			desc = "Rather than customizing your ability scores, you may elect to take the standard score array for your chosen class. The standard skill point array for the " + class.Get(c.Class).Name + " class is:\n\n" + box
+			desc = "Rather than customizing your ability scores, you may elect to take the standard score array for your chosen class. The standard ability score array for the " + class.Get(c.Class).Name + " class is:\n\n" + box
 		}
 
 		// Header & Accents

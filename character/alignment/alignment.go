@@ -49,12 +49,12 @@ var info = [...]Info{
 	Neutral: {
 		Name: "Neutral",
 		Abbr: "N",
-		Desc: "Neutral is the alighment of those who prefer to avoid moral questions and don't take sides, doing what seems best at the time. Someone who's bored by moreal debate is probably Neutral.",
+		Desc: "Neutral is the alignment of those who prefer to avoid moral questions and don't take sides, doing what seems best at the time. Someone who's bored by moral debate is probably Neutral.",
 	},
 	ChaoticNeutral: {
 		Name: "Chaotic Neutral",
 		Abbr: "CN",
-		Desc: "Chaotic Neurtral creatures follow their whims, valuing their personal freedom above all else. A scoundrel who wanders the land living by their wits is probably Chaotic Neutral.",
+		Desc: "Chaotic Neutral creatures follow their whims, valuing their personal freedom above all else. A scoundrel who wanders the land living by their wits is probably Chaotic Neutral.",
 	},
 	LawfulEvil: {
 		Name: "Lawful Evil",

@@ -59,7 +59,7 @@ var abilityInfo = [...]AbilityInfo{
 		Name:  "Wisdom",
 		Abbr:  "WIS",
 		Desc:  "Measures awareness, intuition, and mental fortitude.",
-		Skill: Skills{skill.AnimalHealing, skill.Insight, skill.Medicine, skill.Perception, skill.Survival},
+		Skill: Skills{skill.AnimalHandling, skill.Insight, skill.Medicine, skill.Perception, skill.Survival},
 	},
 	Charisma: {
 		Name:  "Charisma",
