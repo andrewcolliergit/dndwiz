@@ -79,17 +79,6 @@ func GetAll() []Info {
 	return info[1:]
 }
 
-func GetBackgroundAbilities(bg Background) string {
-	bgi := info[bg]
-	var abilities []string
-	for _, a := range bgi.Abilities {
-		ai := ability.Get(a)
-		abilities = append(abilities, ai.Name)
-	}
-
-	return strings.Join(abilities, ", ")
-}
-
 func EquipmentOptions(bg Background) string {
 	bgi := info[bg]
 	return "(A) " + bgi.Equipment[0] + ", or (B) " + bgi.Equipment[1]

@@ -49,18 +49,9 @@ func (as Ability) String() string {
 	return "[" + result + "]"
 }
 
-func Cost(score int) (int, error) {
-	if score < 9 {
-		return 0, errors.New("invalid score")
-	} else if score > 14 {
-		return 9, nil
-	} else {
-		return score - 8, nil
-	}
-}
-
+// Modifier returns the modifier for a score. Scores range from 1 to 30.
 func Modifier(score int) (int, error) {
-	if score < 3 || score > 20 {
+	if score < 1 || score > 30 {
 		return 0, errors.New("invalid score")
 	}
 	return int(math.Floor(float64(score-10) / 2)), nil

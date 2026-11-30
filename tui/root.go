@@ -181,12 +181,6 @@ func NewProgram(cfg *Config) *tea.Program {
 
 // -- Helper Methods --
 
-// func (m *model) propagateSize(msg tea.WindowSizeMsg) {
-// 	if m.currentModel != nil {
-// 		m.currentModel, _ = m.currentModel.Update(msg)
-// 	}
-// }
-
 const helpHeight = 1
 
 // helper is implemented by any view or modal that wants hints in the bar.

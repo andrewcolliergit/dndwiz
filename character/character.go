@@ -31,9 +31,8 @@ type Character struct {
 	PrimaryAbilities    ability.Abilities
 	AbilityScore        score.Ability
 	RolledAbilityScores [6]int
-	// HasRolledAbilityScores bool
-	AbilityScoreMethod score.Method
-	Alignment          alignment.Alignment
+	AbilityScoreMethod  score.Method
+	Alignment           alignment.Alignment
 }
 
 func generateRandomID() CharacterID {

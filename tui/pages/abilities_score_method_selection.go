@@ -3,6 +3,7 @@ package pages
 
 import (
 	"dndwiz/character"
+	"dndwiz/character/ability"
 	"dndwiz/character/class"
 	"dndwiz/character/score"
 	"dndwiz/tui/pager"
@@ -124,13 +125,11 @@ var AbilityScoreMethodConfig = shell.ShellConfig[pager.CurrentView]{
 			})
 		}
 
-		// if !c.HasRolledAbilityScores {
 		items = append(items, shell.MenuItem{
 			Label: "Roll",
 			Desc:  "",
 			Data:  pager.AbilityScoresRoll,
 		})
-		//}
 
 		return items
 	},
@@ -185,9 +184,8 @@ var AbilityScoreMethodConfig = shell.ShellConfig[pager.CurrentView]{
 
 		// Standard Array
 		case pager.Charsheet:
-			tmpCharacter := character.NewCharacter()
-			tmpCharacter.AbilityScore = class.Get(c.Class).StdArray
-			box := style.TypesetScores(&tmpCharacter, -1, false)
+			preview := character.Character{AbilityScore: class.Get(c.Class).StdArray}
+			box := style.TypesetScores(&preview, ability.None, false)
 			title = "Standard Array"
 			desc = "Rather than customizing your ability scores, you may elect to take the standard score array for your chosen class. The standard skill point array for the " + class.Get(c.Class).Name + " class is:\n\n" + box
 		}

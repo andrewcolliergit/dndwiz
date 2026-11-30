@@ -13,7 +13,6 @@ type (
 const (
 	Title CurrentView = iota
 	NameInput
-	PauseMenu
 	Charsheet
 	ClassSelection
 	ClassAbilitiesSelection
@@ -56,10 +55,7 @@ func Parent(v CurrentView) (CurrentView, bool) {
 	return p, ok
 }
 
-type (
-	GoUpMsg   struct{}
-	GoBackMsg struct{}
-)
+type GoUpMsg struct{}
 
 func Up() tea.Cmd {
 	return func() tea.Msg { return GoUpMsg{} }

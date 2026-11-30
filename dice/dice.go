@@ -1,7 +1,10 @@
 // Package dice/dice.go
 package dice
 
-import "math/rand/v2"
+import (
+	"math/rand/v2"
+	"strconv"
+)
 
 type Die int
 
@@ -13,47 +16,32 @@ const (
 	D20
 )
 
-func (d Die) String() string {
-	switch d {
-	case D6:
-		return "D6"
-	case D8:
-		return "D8"
-	case D10:
-		return "D10"
-	case D12:
-		return "D12"
-	case D20:
-		return "D20"
-	default:
-		return "Invalid"
-	}
-}
+var sides = [...]int{D6: 6, D8: 8, D10: 10, D12: 12, D20: 20}
 
-func (d Die) Roll() int {
-	var sides int
-	switch d {
-	case D6:
-		sides = 6
-	case D8:
-		sides = 8
-	case D10:
-		sides = 10
-	case D12:
-		sides = 12
-	case D20:
-		sides = 20
-	default:
+// Sides returns the number of faces on the die, or 0 for an invalid die.
+func (d Die) Sides() int {
+	if d < 0 || int(d) >= len(sides) {
 		return 0
 	}
-	return rand.IntN(sides) + 1
+	return sides[d]
 }
 
-type Roller interface {
-	Roll(sides int) (int, error)
+func (d Die) String() string {
+	if d.Sides() == 0 {
+		return "Invalid"
+	}
+	return "D" + strconv.Itoa(d.Sides())
 }
 
-// Roll return a single die roll between 1 and sides, inclusive.
+// Roll returns a single roll of the die, or 0 for an invalid die.
+func (d Die) Roll() int {
+	if d.Sides() == 0 {
+		return 0
+	}
+	return Roll(d.Sides())
+}
+
+// Roll returns a single die roll between 1 and sides, inclusive.
 func Roll(sides int) int {
 	return rand.IntN(sides) + 1
 }
