@@ -15,6 +15,22 @@ type Ref struct {
 type Choice struct {
 	Desc   string `json:"desc"`
 	Choose int    `json:"choose"`
+	From   struct {
+		Options []struct {
+			Item Ref `json:"item"`
+		} `json:"options"`
+	} `json:"from"`
+}
+
+// Items lists the records a Choice picks from (empty for equipment bundles).
+func (c Choice) Items() []Ref {
+	var out []Ref
+	for _, o := range c.From.Options {
+		if o.Item.Index != "" {
+			out = append(out, o.Item)
+		}
+	}
+	return out
 }
 
 type Class struct {
@@ -23,6 +39,9 @@ type Class struct {
 	PrimaryAbility struct {
 		Desc          string `json:"desc"`
 		AbilityScores []Ref  `json:"ability_scores"`
+		// Classes that let you pick (Fighter: Strength or Dexterity) list the
+		// choices here and leave AbilityScores empty.
+		Options *Choice `json:"ability_score_options"`
 	} `json:"primary_ability"`
 	HitDie             int      `json:"hit_die"`
 	ProficiencyChoices []Choice `json:"proficiency_choices"`
@@ -109,8 +128,9 @@ type Background struct {
 		Ref
 		Note string `json:"note"` // e.g. "Wizard" for Magic Initiate (Wizard)
 	} `json:"feat"`
-	Proficiencies    []Ref    `json:"proficiencies"`
-	EquipmentOptions []Choice `json:"equipment_options"`
+	Proficiencies      []Ref    `json:"proficiencies"`
+	ProficiencyChoices []Choice `json:"proficiency_choices"` // e.g. Soldier's kind of Gaming Set
+	EquipmentOptions   []Choice `json:"equipment_options"`
 }
 
 type Alignment struct {
@@ -123,4 +143,10 @@ type Alignment struct {
 // list is the shape of every list endpoint.
 type list struct {
 	Results []Ref `json:"results"`
+}
+
+type Skill struct {
+	Index        string `json:"index"`
+	Name         string `json:"name"`
+	AbilityScore Ref    `json:"ability_score"`
 }

@@ -47,8 +47,8 @@ var info = [...]Info{
 		Abilities: [3]ability.Ability{ability.Dexterity, ability.Constitution, ability.Intelligence},
 		Skills:    [2]skill.Skill{skill.SleightOfHand, skill.Stealth},
 		Feat:      feat.Alert,
-		Tool:      "Theives' Tools",
-		Equipment: [2]string{"2 Daggers, Theives' Tools, Crowbar, 2 Pouches, Traveler's Clothes, 16 GP", "50 GP"},
+		Tool:      "Thieves' Tools",
+		Equipment: [2]string{"2 Daggers, Thieves' Tools, Crowbar, 2 Pouches, Traveler's Clothes, 16 GP", "50 GP"},
 		Desc:      "You learned to survive in the underbelly of society, operating outside the boundaries of the law. Whether picking pockets, cracking safes, or smuggling contraband, stealth and street sense are your lifelines.",
 	},
 	Sage: {

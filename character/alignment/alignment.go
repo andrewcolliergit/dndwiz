@@ -44,7 +44,7 @@ var info = [...]Info{
 	LawfulNeutral: {
 		Name: "Lawful Neutral",
 		Abbr: "LN",
-		Desc: "Lawful Neutral individuals act in accordance with law, tradition, or personal code. Someone who follows a disciplined rule of life -- and isn't swayed either by the demands of those in need or by the temptations of evil -- is probably Lawful Neutral.",
+		Desc: "Lawful Neutral individuals act in accordance with law, tradition, or personal codes. Someone who follows a disciplined rule of life—and isn't swayed either by the demands of those in need or by the temptations of evil—is probably Lawful Neutral.",
 	},
 	Neutral: {
 		Name: "Neutral",

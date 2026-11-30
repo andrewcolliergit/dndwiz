@@ -11,6 +11,7 @@ import (
 	"dndwiz/character/background"
 	"dndwiz/character/class"
 	"dndwiz/character/feat"
+	"dndwiz/character/skill"
 	"dndwiz/character/species"
 	draconic "dndwiz/character/species/draconic_ancestry"
 	elven "dndwiz/character/species/elven_lineage"
@@ -280,6 +281,11 @@ func (l *Library) Subspecies(index string) (Subspecies, error) {
 func (l *Library) Trait(index string) (Trait, error) {
 	var r Trait
 	return r, l.record("traits", index, &r)
+}
+
+func (l *Library) Skill(s skill.Skill) (Skill, error) {
+	var r Skill
+	return r, l.record("skills", SkillIndex(s), &r)
 }
 
 func (l *Library) Alignment(index string) (Alignment, error) {
