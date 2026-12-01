@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Launch dndwiz with its microservices.
 #
-#   ./run.sh            start any service that isn't running, run dndwiz, then
-#                       stop the services this script started
+#   ./run.sh            start any service that isn't running, build and run
+#                       ./dndwiz, then stop the services this script started
 #   ./run.sh --keep     same, but leave the services running afterwards (keeps
 #                       dnd-api's cache warm, so the next launch is instant)
 #   ./run.sh start      start the services only
 #   ./run.sh stop       stop the services this script started
 #   ./run.sh status     show which services are running
+#   ./run.sh ps         show the dndwiz and service processes (procs.sh)
 #   ./run.sh paths      show where each service is expected and if it's there
 #   ./run.sh watch      follow all the service logs in one stream (Ctrl+C to
 #                       stop watching; the services keep running)
@@ -328,14 +329,19 @@ paths) paths ;;
 watch) watch_logs ;;
 stop) stop_all ;;
 status) status ;;
+ps) exec "$ROOT/procs.sh" ;;
 "" | --keep)
 	keep="${1:-}"
 	start_all
 	if [ "$keep" != "--keep" ]; then
 		trap 'echo; stop_all' EXIT
 	fi
+	# Build first so the app runs as ./dndwiz, a process of its own that
+	# procs.sh can find by name. go build is quick when nothing changed.
+	echo "Building dndwiz..."
+	(cd "$ROOT" && go build -o dndwiz .) || exit 1
 	echo "Starting dndwiz..."
-	(cd "$ROOT" && go run .)
+	"$ROOT/dndwiz"
 	;;
 -h | --help | help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0" ;;
 *)

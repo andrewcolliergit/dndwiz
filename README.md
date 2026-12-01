@@ -57,23 +57,26 @@ pdf-out and dnd-api default to port 5555 on their own, so they must be started o
    ./run.sh
    ```
 
-`run.sh` starts any service that isn't already running, launches dndwiz, and stops the services it started when you quit.
+`run.sh` starts any service that isn't already running, builds dndwiz as `./dndwiz` and runs it, and stops the services it started when you quit.
 
 To run only the app, without the script:
 
 ```bash
-go run .
+go build -o dndwiz . && ./dndwiz
 ```
+
+The `dndwiz` binary is ignored by git.
 
 ## Using run.sh
 
 | Command | What it does |
 |---|---|
-| `./run.sh` | Start the services, run dndwiz, then stop the services it started |
+| `./run.sh` | Start the services, build and run dndwiz, then stop the services it started |
 | `./run.sh --keep` | Same, but leave the services running afterwards |
 | `./run.sh start` | Start the services only |
 | `./run.sh stop` | Stop the services `run.sh` started |
 | `./run.sh status` | Show what's running on each port |
+| `./run.sh ps` | Show the dndwiz and service processes (same as `./procs.sh`) |
 | `./run.sh paths` | Show where each service is expected, and whether it's there |
 | `./run.sh watch` | Follow all the service logs in one stream |
 | `./run.sh help` | Show this list |
@@ -92,6 +95,25 @@ TIME_DIR=~/git/timestamp-micro
 ```
 
 `run.env` is ignored by git, so your paths stay local. An environment variable of the same name overrides it for one run, for example `API_DIR=~/other/dnd-api ./run.sh`. Run `./run.sh paths` to check what it will use.
+
+### Processes
+
+dndwiz and each service run as separate processes. To list them, run this in a second terminal:
+
+```bash
+./procs.sh
+```
+
+```
+NAME               PORT       PID    PPID     ELAPSED  COMMAND
+dndwiz             -        50538   50383       00:01  ~/git/dndwiz/dndwiz
+dice-roller-micro  5555     50397   50383       00:03  python3 -u dice_roller.py
+pdf-out            5556     50434   50383       00:03  .venv/bin/python -u server.py --bind tcp://*:5556
+dnd-api            5557     50450   50383       00:02  python3 -u dnd_service.py
+timestamp-micro    5560     50491   50383       00:02  python3 -u timestamp.py
+```
+
+Services are found by the port they listen on, so ones you started yourself show up too. A program that isn't running shows `not running`, and the script then exits with status 1. When `run.sh` started everything, they share its PID as their PPID.
 
 ### Logs
 
@@ -191,6 +213,7 @@ A few differences are intended, such as the Monk's weapon rules being stated as 
 | `datacheck/`, `cmd/datacheck/` | Compares the built-in data with the D&D 5e API |
 | `internal/zmqreq/` | The ZeroMQ request code the clients share |
 | `run.sh` | Starts the services and the app |
+| `procs.sh` | Lists the app and service processes |
 
 ## License
 

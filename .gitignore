@@ -36,3 +36,6 @@ go.work.sum
 
 # run.sh service paths (personal; see run.env.example)
 run.env
+
+# The app binary (go build -o dndwiz .)
+/dndwiz
